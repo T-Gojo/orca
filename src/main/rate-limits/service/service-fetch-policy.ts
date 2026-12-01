@@ -135,7 +135,8 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
           readUserClaudeConfigDir(process.env)
       ),
       home: authPreparation?.configDir,
-      provenance: authPreparation?.provenance ?? 'system'
+      provenance: authPreparation?.provenance ?? 'system',
+      readingAccount: authPreparation?.readingAccount
     }
     if (
       snapshot.configDir !== this.lastClaudeAuthSnapshot?.configDir ||
@@ -224,6 +225,8 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
       return
     }
     const priorLive = this.liveClaudeUsage ? withoutResetWindows(this.liveClaudeUsage, now) : null
+    const readingAccount =
+      snapshot.readingAccount ?? (sameLogin ? inherited.usageMetadata?.readingAccount : undefined)
     this.liveClaudeUsage = {
       provider: 'claude',
       session: freshSession ?? priorLive?.session ?? null,
@@ -234,7 +237,8 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
       usageMetadata: {
         source: 'live-session',
         lastSuccessfulSource: 'live-session',
-        authProvenance: snapshot.provenance
+        authProvenance: snapshot.provenance,
+        ...(snapshot.readingAccount ? { readingAccount: snapshot.readingAccount } : {})
       }
     }
     this.rememberUsageReadingAccount(
@@ -259,9 +263,9 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
         provider: 'claude',
         session,
         weekly,
-        // Statusline lacks Fable scope and credits; retain the latest OAuth values.
-        fableWeekly: inherited?.fableWeekly ?? null,
-        extraUsage: inherited?.extraUsage ?? null,
+        // Statusline lacks Fable scope and credits; retain the latest OAuth values for this same login.
+        fableWeekly: sameLogin ? (inherited.fableWeekly ?? null) : null,
+        extraUsage: sameLogin ? (inherited.extraUsage ?? null) : null,
         ...(sameLogin && inherited.planType ? { planType: inherited.planType } : {}),
         updatedAt: Date.now(),
         error: null,
@@ -272,9 +276,7 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
           credentialSource: previous?.usageMetadata?.credentialSource,
           retryAtMs: previous?.usageMetadata?.retryAtMs,
           authProvenance: snapshot.provenance,
-          ...(sameLogin && inherited.usageMetadata?.readingAccount
-            ? { readingAccount: inherited.usageMetadata.readingAccount }
-            : {})
+          ...(readingAccount ? { readingAccount } : {})
         }
       }
     })

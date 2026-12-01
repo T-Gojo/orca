@@ -22,6 +22,7 @@ import { ClaudeIcon, OpenAIIcon } from '../components/icons/AgentIcons'
 import './usage/UsageBar'
 import {
   type ProviderKey,
+  getAccountUsageReadings,
   getActiveProviderRateLimits,
   getInactiveProviderUsage,
   getSystemDefaultProviderUsage,
@@ -196,8 +197,11 @@ export function MobileAccountsScreen() {
         ? getActiveCodexAccountIdForRateLimitTarget(snapshot)
         : state.activeAccountId
     const activeUsage = getActiveProviderRateLimits(snapshot, provider)
-    const systemDefaultUsage = getSystemDefaultProviderUsage(snapshot, provider, activeAccountId)
-    const resetCredit = provider === 'codex' ? getCodexResetCreditSummary(activeUsage, now) : null
+    const readingFor = getAccountUsageReadings(snapshot, provider)
+    const sysUsage = getSystemDefaultProviderUsage(snapshot, provider, activeAccountId, readingFor)
+    const activeAcct = state.accounts.find((a) => a.id === activeAccountId) ?? null
+    const sel = activeAcct ? readingFor(activeAcct) : sysUsage.limits
+    const resetCredit = provider === 'codex' ? getCodexResetCreditSummary(sel, now) : null
     const Icon = provider === 'claude' ? ClaudeIcon : OpenAIIcon
     // Stored rows may name a selection or Codex target the desktop has since changed.
     const switchBlocked = busyAccountId !== null || resettingCodex || !live
@@ -216,11 +220,11 @@ export function MobileAccountsScreen() {
             title={t('accounts.screen.default', 'System default')}
             subtitle={t('accounts.screen.agentLogin', "Use the agent's own login")}
             detail={
-              hasActiveProviderUsage(systemDefaultUsage.limits) ? (
+              hasActiveProviderUsage(sysUsage.limits) ? (
                 <ProviderUsageWindows
-                  limits={systemDefaultUsage.limits}
+                  limits={sysUsage.limits}
                   now={now}
-                  isFetching={systemDefaultUsage.isFetching}
+                  isFetching={sysUsage.isFetching}
                   showEmptyWindows
                 />
               ) : undefined
@@ -234,9 +238,9 @@ export function MobileAccountsScreen() {
             const inactiveEntry = !isActive
               ? getInactiveProviderUsage(snapshot, provider, account.id)
               : null
-            const usage = isActive ? activeUsage : (inactiveEntry?.rateLimits ?? null)
+            const usage = readingFor(account)
             const isFetching =
-              (isActive && usage?.status === 'fetching') ||
+              (isActive && activeUsage?.status === 'fetching') ||
               (!isActive && inactiveEntry?.isFetching === true)
             const title = getManagedAccountPrimaryLabel(account)
             // Codex logins can share an email across workspaces; desktop tells them apart the same way.

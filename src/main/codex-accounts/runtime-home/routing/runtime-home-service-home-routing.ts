@@ -17,6 +17,7 @@ import {
 import { syncSystemConfigIntoManagedCodexHome } from '../../../codex/configuration/settings/codex-config-mirror'
 import { codexHookService } from '../../../codex/hooks/installation/hook-service'
 import { normalizeCodexRuntimeSelection } from '../../account-management/runtime-selection'
+import { hostUsageReadingAccount } from '../../../rate-limits/providers/usage-reading-account'
 import {
   getWslSelectionKey,
   type CodexAccountSelectionTarget
@@ -281,11 +282,8 @@ export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHom
       const resolved = this.resolveSelfContainedManagedHome(selfContainedAccount)
       if (resolved.kind === 'owned') {
         // Quota probes read account auth in place; resource synchronization belongs to launch prep.
-        return {
-          kind: 'ready',
-          codexHomePath: resolved.homePath,
-          readingAccount: { accountId: selfContainedAccount.id, runtime: 'host', wslDistro: null }
-        }
+        const readingAccount = hostUsageReadingAccount(selfContainedAccount.id)
+        return { kind: 'ready', codexHomePath: resolved.homePath, readingAccount }
       }
       if (resolved.kind === 'indeterminate') {
         return { kind: 'skip' }
@@ -298,10 +296,15 @@ export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHom
         this.syncLegacySharedSystemDefaultAuthForRetainedPanes()
       }
       // Pin the native home so nested Orca cannot inherit a managed-home OAuth conflict (#5370).
-      return { kind: 'ready', codexHomePath: getSystemCodexHomePath() }
+      const codexHomePath = getSystemCodexHomePath()
+      return { kind: 'ready', codexHomePath, readingAccount: hostUsageReadingAccount(null) }
     }
     this.syncMirrorForReadOnlyAppServer()
-    return { kind: 'ready', codexHomePath: this.getRuntimeHomePath() }
+    const codexHomePath = this.getRuntimeHomePath()
+    // With no host account selected, the sync just gave the mirror System default's login.
+    return normalizeCodexRuntimeSelection(this.store.getSettings()).host === null
+      ? { kind: 'ready', codexHomePath, readingAccount: hostUsageReadingAccount(null) }
+      : { kind: 'ready', codexHomePath }
   }
 
   /** Sync shared-mirror credentials for catalog probes; per-account homes already own their auth. */

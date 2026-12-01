@@ -5,7 +5,8 @@ import type {
   InactiveAccountUsage,
   ProviderRateLimits,
   RateLimitRuntimeTarget,
-  RateLimitState
+  RateLimitState,
+  UsageReadingAccount
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/antigravity-account-usage'
 import {
@@ -108,6 +109,7 @@ export abstract class RateLimitServiceState {
     configDir: string | null
     home: string | undefined
     provenance: string
+    readingAccount?: UsageReadingAccount
   } | null = null
   /** Where the applied host-runtime Claude/Codex readings were taken. */
   protected usageReadingAccounts: Partial<

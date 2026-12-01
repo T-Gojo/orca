@@ -4,6 +4,7 @@ import type {
 } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { CodexSystemDefaultIdentity } from '../../../../../../shared/agent-accounts/managed-account-types'
 import { isCodexAuthError } from '../../../../../../shared/agent-accounts/codex/codex-auth-errors'
+import { isSameUsageSlot } from '../../../../../../shared/agent-usage/rate-limits/account-usage-observations'
 
 type AccountRuntime = {
   runtime: 'host' | 'wsl'
@@ -22,7 +23,7 @@ export function codexRateLimitTargetMatchesAccountRuntime(
   if (runtime.runtime === 'host') {
     return true
   }
-  return !runtime.wslDistro || target.wslDistro === runtime.wslDistro
+  return !runtime.wslDistro || target.wslDistro?.toLowerCase() === runtime.wslDistro.toLowerCase()
 }
 
 export function getCodexAccountAuthWarning(args: {
@@ -33,7 +34,8 @@ export function getCodexAccountAuthWarning(args: {
   accountId: string | null
   authKind?: CodexSystemDefaultIdentity['authKind']
 }): CodexAccountAuthWarning | null {
-  if (args.accountId !== args.activeAccountId) {
+  // A saved account's warning follows its own failed attempt, even after another window switches away.
+  if (args.accountId === null && args.activeAccountId !== null) {
     return null
   }
   // API-key homes report unsupported usage as ChatGPT auth errors; reauthentication cannot fix them.
@@ -42,9 +44,6 @@ export function getCodexAccountAuthWarning(args: {
   }
   if (args.accountId === null && args.authKind === 'none') {
     return 'missing-sign-in'
-  }
-  if (!codexRateLimitTargetMatchesAccountRuntime(args.target, args.runtime)) {
-    return null
   }
   if (args.limits?.status !== 'error' || !isCodexAuthError(args.limits.error)) {
     return null
@@ -58,5 +57,22 @@ export function getCodexAccountAuthWarning(args: {
   ) {
     return null
   }
-  return 'stale-sign-in'
+  // Another window can switch accounts mid-fetch; only the slot the fetch tried failed to sign in.
+  const attempted =
+    args.limits.usageMetadata?.attemptedAccount ?? args.limits.usageMetadata?.authFailureAccount
+  // An unnamed WSL target reads the default distro, which its own attempt names.
+  const target: RateLimitRuntimeTarget =
+    args.target.runtime === 'wsl' && args.target.wslDistro === null
+      ? { runtime: 'wsl', wslDistro: attempted?.wslDistro ?? null }
+      : args.target
+  if (!codexRateLimitTargetMatchesAccountRuntime(target, args.runtime)) {
+    return null
+  }
+  return isSameUsageSlot(attempted, {
+    accountId: args.accountId,
+    runtime: target.runtime,
+    wslDistro: target.wslDistro
+  })
+    ? 'stale-sign-in'
+    : null
 }
