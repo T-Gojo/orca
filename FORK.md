@@ -669,9 +669,26 @@ Instead, every 2–3 days (manually triggered):
 ### Review log
 
 - **2026-12-02** (`fd05416de7c9..82e701285e37`, 2,291 commits, no full merge): ported `52a5ff8a887` (stop pinning terminal
-  reattach snapshots, drop the 4 GB V8 heap override). Wanted but deferred because each depends on earlier upstream
-  refactors that conflict with fork code (port by re-implementation later): `32b52764df1` + `54e5a486488` (Claude
-  Monitors out of background-task rows), `82e701285e3` + `372cfc52c8f` + `2eb162f4372` (usage-limit continuation),
-  `9c75c6285cc` (attribute usage by the reading's account), `f5926c5f305`, `be8620deca4`, `9fb5971846c`, `43e8b879830`
-  (Antigravity sign-in/usage/resume), `845a49fdab0` (streaming checkpoint throttling). Skipped: the Rust
-  `orca-terminal-host` daemon series (`7307d4484de` and related), `f7f596c96f1` and its revert.
+  reattach snapshots, drop the 4 GB V8 heap override). Skipped: the Rust `orca-terminal-host` daemon series
+  (`7307d4484de` and related), `f7f596c96f1` and its revert.
+- **2026-12-02, follow-up ports** (re-implemented on `main`, oldest first):
+  - `32b52764df1` + `54e5a486488` (Claude Monitors out of background-task rows) → `44cd9d62609`. The Monitor flag
+    lives on `ClaudeToolOriginRegistry.isMonitorCall` (not a separate translator callback) to keep the journal
+    translator under 300 lines. No `adoptKept` test: the fork has no kept-agent reattach.
+  - `2eb162f4372`, `372cfc52c8f`, `82e701285e3` (usage-limit reset labels, hold continuation while the limited agent
+    owes work, restart an idle usage-limited agent on the next send) → `6356b150137`. Layout differs from
+    upstream: account moves + the open-work check live in `structured-agent-session-usage-limit-account-moves.ts`
+    and the per-pass launch-home/reading cache in `structured-agent-session-usage-limit-pass-reads.ts`; the early
+    send re-check is `UsageLimitAccountHolds.stillDue`. No saved-account moves (upstream's
+    `usage-limit-saved-accounts` is not in the fork).
+  - `9c75c6285cc` (attribute usage and plans by the reading's account) → `7e2043f40f3`. Fork keeps its own account
+    list (no `SavedAccountList`), its Claude OAuth fetch without proxy options, and the Codex sign-in warning in
+    `settings/accounts/codex/codex-account-auth-warning.ts`; `hostUsageReadingAccount()` builds host slots.
+  - `be8620deca4`: only the pool-label index → `56134406b26`. Deferred: the isolated Antigravity usage fetch lane
+    and Windows agy discovery (need upstream's rate-limit service lane refactor).
+  - `f5926c5f305` (Antigravity sign-in refresh across chats) → `51ebf3a3208`. Not ported: restarting idle agy chats
+    on a new login, the agy login-change watch, hiding stale usage-limit recovery rows (missing stop-view /
+    subagent-sheet plumbing); the sign-in baseline is component state, not upstream's view memory.
+  - Still deferred: `9fb5971846c` (status-bar usage consent scoping — the fork has no Antigravity usage consent
+    dialog), `43e8b879830` (resume backend/model guard + bounded catch-up history — builds on upstream's kept-agent
+    reattach, `acp-kept-agent.ts`), `845a49fdab0` (streaming checkpoint throttling, optional).
