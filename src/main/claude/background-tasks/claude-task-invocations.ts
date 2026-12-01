@@ -25,7 +25,9 @@ export class ClaudeTaskInvocations {
     private readonly saved?: {
       background: (id: string, run?: string) => ClaudeBackgroundTaskDescriptor | undefined
       parent: (id: string, run?: string) => string | undefined
-    }
+    },
+    /** Claude announces a top-level Monitor as a shell task before its tool result names the task. */
+    private readonly calls?: { isMonitorCall: (toolUseId: string) => boolean }
   ) {}
 
   observe(message: Record<string, unknown>): void {
@@ -53,6 +55,7 @@ export class ClaudeTaskInvocations {
           taskAliasId(frame.parent_task_id) ?? invocation.reportedParentTaskId
         invocation.parentTaskId = invocation.reportedParentTaskId ?? invocation.parentTaskId
         invocation.excluded ||= frame.ambient === true || frame.skip_transcript === true
+        invocation.monitor ||= run !== undefined && this.calls?.isMonitorCall(run) === true
         if (start && acceptsStart) {
           invocation.ended = undefined
         }

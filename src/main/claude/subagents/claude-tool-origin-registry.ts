@@ -5,17 +5,18 @@ const MAX_TOP_LEVEL_TOOL_IDS = 512
 const MAX_CHILD_TOOL_ORIGINS = 512
 
 export class ClaudeToolOriginRegistry {
-  private readonly topLevel = new Set<string>()
+  /** Top-level call id → whether it is a Monitor call. */
+  private readonly topLevel = new Map<string, boolean>()
   private readonly childOwnerRefs = new Map<string, string>()
 
-  recordTopLevel(toolUseId: string): void {
+  recordTopLevel(toolUseId: string, toolName?: string): void {
     if (toolUseId.length === 0) {
       return
     }
     this.topLevel.delete(toolUseId)
-    this.topLevel.add(toolUseId)
+    this.topLevel.set(toolUseId, toolName === 'Monitor')
     while (this.topLevel.size > MAX_TOP_LEVEL_TOOL_IDS) {
-      const oldest = this.topLevel.values().next()
+      const oldest = this.topLevel.keys().next()
       if (oldest.done || oldest.value === toolUseId) {
         break
       }
@@ -41,6 +42,11 @@ export class ClaudeToolOriginRegistry {
 
   has(toolUseId: string): boolean {
     return this.topLevel.has(toolUseId)
+  }
+
+  /** Claude announces a top-level Monitor as a shell task before its tool result names the task. */
+  isMonitorCall(toolUseId: string): boolean {
+    return this.topLevel.get(toolUseId) === true
   }
 
   /** Null means a root-owned or unseen call. */

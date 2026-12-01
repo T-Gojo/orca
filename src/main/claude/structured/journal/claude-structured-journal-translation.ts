@@ -72,7 +72,7 @@ export function createClaudeJournalTranslator(
   const providerFallback = createClaudeProviderFrameFallback(deps.sink, fallbackId, turnScope)
   const toolOrigins = new ClaudeToolOriginRegistry()
   const journaled = new ClaudeJournaledSubagents(() => deps.sink.journalSnapshot?.() ?? null)
-  const taskInvocations = new ClaudeTaskInvocations(journaled)
+  const taskInvocations = new ClaudeTaskInvocations(journaled, toolOrigins)
   const subagents = new ClaudeSubagentIdentities({
     taskInvocations,
     isForwardedParentTool: (toolUseId) => toolOrigins.has(toolUseId),
