@@ -18,6 +18,7 @@ import {
 
 /** Fork: projects live background shells and in-session subagents into BackgroundTaskItem cards (FORK.md §13). */
 
+const KILLED_EXIT_CODE = 137
 const ORCHESTRATION_WAIT_SHELL_RE = /\borca\s+orchestration\s+check\b.*--wait/i
 
 export function resolveKnownAgentType(agent: string | null | undefined): AgentType | null {
@@ -113,13 +114,19 @@ export function buildShellAndSubagentItems(args: {
         ownerThread?.repo?.displayName ??
         (worktreeId ? (repoNameByWorktreeId.get(worktreeId) ?? null) : null),
       activityLine: shell.command,
+      cwd: shell.cwd,
+      outputPath: shell.outputPath,
       outputTail: shell.outputTail,
       progressLabel: shell.progress?.label ?? null,
       cpuPercent: shell.cpuPercent,
       pid: shell.pid,
       stage: null,
       lastError:
-        shell.state === 'failed' && shell.exitCode !== null ? `Exited (${shell.exitCode})` : null,
+        shell.state === 'failed' && shell.exitCode !== null
+          ? shell.exitCode === KILLED_EXIT_CODE
+            ? 'Stopped'
+            : `Exited (${shell.exitCode})`
+          : null,
       startedAt: shell.startedAt,
       updatedAt: shell.updatedAt,
       completedAt: shell.completedAt,
@@ -176,6 +183,8 @@ export function buildShellAndSubagentItems(args: {
         workspaceName: thread.worktree.displayName || thread.worktree.branch || null,
         repoName: thread.repo?.displayName ?? null,
         activityLine: cmd,
+        cwd: null,
+        outputPath: null,
         outputTail: null,
         progressLabel: null,
         cpuPercent: null,
@@ -223,6 +232,8 @@ export function buildShellAndSubagentItems(args: {
           workspaceName: thread.worktree.displayName || thread.worktree.branch || null,
           repoName: thread.repo?.displayName ?? null,
           activityLine: null,
+          cwd: null,
+          outputPath: null,
           outputTail: null,
           progressLabel: null,
           cpuPercent: null,

@@ -480,6 +480,13 @@ Adds a **Background Tasks** right-sidebar panel (`'background-tasks'`) scoped by
   `delegation-methods.ts`, regenerated `rpc-params-catalog.generated.ts`, and `en.json`
   (`rightSidebar.backgroundTasks.*`).
 
+- **2026-12 fixes (session panel accuracy):**
+  - **Hook-less agents (Vibe, Kiro, OpenCode):** when the focused pane has no hook shell context, `readPtyFallbackContext` in `session-background-shells.ts` reads the pane's PTY root via `getPtyIdForPaneKey` + `listProcesses({ targetOwnerOnly })` and lists its descendant jobs, so "Waiting for 1 background task" in Vibe now shows up.
+  - **Killed shells:** Claude ends a stopped shell's `.output` with `[killed]`; it now settles as failed with `Stopped` (exit 137) instead of staying "Running" forever.
+  - **Folder + stable order:** each shell record carries `cwd` (leading `cd <dir>` or the pane cwd) shown as "in …/repo"; rows sort by state, then start time (not `updatedAt`, which reshuffled every poll).
+  - **Live output on click:** shells with a log (`outputPath`) open a plain terminal tab running `tail -n 200 -F` (`Get-Content -Wait` on Windows) via `background-task-log-terminal.ts`; others reveal the owning pane. No extra panel UI.
+  - **ETA:** main keeps 10-minute step samples per shell (`attachStepVelocity`) and the renderer paces from that live rate (cap 24h for Chromium-scale builds). Overruns show "Longer than usual · no estimate" instead of a growing "+Xh past" figure.
+
 ### 14. External Browser Use, Dusk, and Computer Use MCP (all 6 CLIs)
 
 Disables Orca's internal browser for agent/CLI flows so agents use external browser and desktop MCP servers (`dusk`, `browser-use`, and `background-computer-use`) across all six CLIs instead of spawning Orca browser tabs.
@@ -541,6 +548,16 @@ Makes Orca the single orchestrator, UI, and local endpoint (`127.0.0.1:6770`) ac
   - **Desktop UI:** prominent top-left sidebar button `EcosystemSidebarEntry.tsx` (in `SidebarNav.tsx`) opening full-workspace `EcosystemWorkspacePage.tsx` (`EcosystemChatPane.tsx` + `EcosystemSetupAndHermesPane.tsx`, mounted in `AppWorkspaceShell.tsx`), plus right-sidebar `EcosystemHubPanel.tsx`.
   - **Mobile UI (`dev.orca.app`):** `MobileForkEcosystemSection.tsx` + `MobileForkEcosystemSetupViews.tsx` + `MobileForkEcosystemHermesView.tsx` (`[Chat | Setup & Skills]` tabs with WhatsApp QR `<Image>`, Telegram Connected badge + BotFather setup, 6-digit pairing approvals, Skills Hub search/install, and opt-in Rikugan toggle) rendered at the top of `MobileHomeFeedTab.tsx`, `MobileHomeBotsTab.tsx`, and `MobileHomeAgentsTab.tsx`.
   - **Upstream Auto-Updater Disabled (`FORK_UPDATES_DISABLED`):** Official upstream update checks/downloads/prompts are disabled in `src/main/updater/updater-service.ts` and `mobile/src/home/MobileHomeAppUpdateCard.tsx` since fork builds are managed directly from `T-Gojo/orca` across macOS, Windows, and Android.
+
+### 17. Sidebar grouped by machine
+
+Once more than one host exists (this Mac, a paired Windows PC, SSH boxes), the left sidebar groups projects under one
+collapsible section per machine, using upstream's existing host sections (`addHostSectionRows`) that upstream only shows
+under an explicit host filter. With a single host nothing changes.
+
+- **Files:** `src/shared/sidebar-list/hosts/fork-host-grouping.ts` (`FORK_GROUP_SIDEBAR_BY_HOST`, `isSidebarHostScoped`).
+- **Hooks into:** `use-section-rows.ts`, `sidebar-feed-rows.ts` (`hostScoped`, `preferProjectGrouping`), and
+  `rendered-sidebar-worktree-order.ts` (`needsHostSections`) so keyboard order matches the rendered sections.
 
 ### Upstream gate notes (main-process rules)
 

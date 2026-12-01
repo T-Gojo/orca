@@ -1,4 +1,8 @@
 import { selectWslHostsServing } from '../../../../runtime/hosts/wsl/use-wsl-hosts-enabled'
+import {
+  FORK_GROUP_SIDEBAR_BY_HOST,
+  isSidebarHostScoped
+} from '../../../../../../shared/sidebar-list/hosts/fork-host-grouping'
 import { useCallback, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { persistedUIValuesEqual } from '../../../../../../shared/collections/persisted-ui-equality'
@@ -139,8 +143,12 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
   )
   const hostLabelById = selectHostLabels(hostOptions)
 
-  const hostScopedGroups =
-    args.workspaceHostScope !== 'all' || args.visibleWorkspaceHostIds !== null
+  // Fork: group by machine whenever several hosts exist (FORK.md §17).
+  const hostScopedGroups = isSidebarHostScoped({
+    workspaceHostScope: args.workspaceHostScope,
+    visibleWorkspaceHostIds: args.visibleWorkspaceHostIds,
+    hostCount: hostOptions.length
+  })
   // Same-id registrations on two hosts: each row and project header needs its own host's.
   const repoOfWorktree = useMemo(() => createHostScopedRepoOf(repos, repoMap), [repos, repoMap])
   const rowPlan = useMemo(
@@ -257,7 +265,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       collapsedHostKeys: effectiveCollapsedGroups,
       forceCollapseHosts: hostDragActive,
       // Why: projects/workspaces are the primary sidebar object; host sections are only an explicit host-filter view.
-      preferProjectGrouping: true
+      preferProjectGrouping: !FORK_GROUP_SIDEBAR_BY_HOST
     })
     return hostScopedGroups
       ? scopeHostSectionCollapse({

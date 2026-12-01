@@ -14,6 +14,9 @@ const RECENT_SETTLED_TASK_MS = 30 * 60_000
 // oxlint-disable-next-line no-control-regex -- Strip terminal ANSI sequences from build output tails.
 const ANSI_ESCAPE_RE = /\u001B\[[0-?]*[ -/]*[@-~]|\r/g
 const EXITED_TRAILER_RE = /\[exited with code (\d+)\]\s*$/
+// Claude ends a stopped or killed shell's log with a bare `[killed]` line instead of an exit code.
+const KILLED_TRAILER_RE = /\[(?:killed|terminated|stopped)\]\s*$/i
+const KILLED_EXIT_CODE = 137
 const NINJA_STEP_RE = /\[(\d{1,7})\s*\/\s*(\d{1,7})\]/g
 const WORD_STEP_RE =
   /\b(?:step|building|compiling|task|progress)\b[^\n\d]{0,24}(\d{1,6})\s*\/\s*(\d{1,6})/gi
@@ -21,6 +24,7 @@ const PERCENT_RE = /(?:^|[\s([:])(\d{1,3}(?:\.\d+)?)\s*%/g
 
 export type ClaudeTaskOutputSnapshot = {
   taskId: string
+  outputPath: string
   outputTail: string | null
   progress: BackgroundTaskShellProgress | null
   startedAt: number
@@ -105,7 +109,9 @@ function extractCleanTailLine(rawText: string): {
   const lines = clean
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !EXITED_TRAILER_RE.test(line))
+    .filter(
+      (line) => line.length > 0 && !EXITED_TRAILER_RE.test(line) && !KILLED_TRAILER_RE.test(line)
+    )
 
   let inferredCommand: string | null = null
   if (
@@ -213,13 +219,18 @@ export async function readClaudeSessionTaskOutputs(args: {
     const updatedAt = Math.round(fileStat.mtimeMs)
     const tailText = await readTailUtf8(fullPath, fileStat.size).catch(() => '')
     const exitMatch = EXITED_TRAILER_RE.exec(tailText)
-    const exitCode = exitMatch ? Number.parseInt(exitMatch[1] ?? '0', 10) : null
+    const exitCode = exitMatch
+      ? Number.parseInt(exitMatch[1] ?? '0', 10)
+      : KILLED_TRAILER_RE.test(tailText)
+        ? KILLED_EXIT_CODE
+        : null
     if (exitCode !== null && args.nowMs - updatedAt > RECENT_SETTLED_TASK_MS) {
       continue
     }
     const { tail, inferredCommand } = extractCleanTailLine(tailText)
     snapshots.push({
       taskId: name.slice(0, -'.output'.length),
+      outputPath: fullPath,
       outputTail: tail,
       progress: exitCode === null ? parseShellOutputProgress(tailText) : null,
       startedAt,
@@ -238,9 +249,16 @@ export async function readClaudeSessionTaskOutputs(args: {
   return snapshots
 }
 
+export function extractCommandCwd(command: string | null | undefined): string | null {
+  const match = /^\s*cd\s+("([^"]+)"|'([^']+)'|(\S+))\s*(?:&&|;)/.exec(command ?? '')
+  const dir = match?.[2] ?? match?.[3] ?? match?.[4] ?? null
+  return dir && dir !== '-' ? dir : null
+}
+
 export function buildShellRecordsFromClaudeOutputs(args: {
   paneKey: string
   worktreeId: string | null
+  cwd: string | null
   agent: string | null
   runningCommands: readonly string[]
   outputs: readonly ClaudeTaskOutputSnapshot[]
@@ -272,6 +290,8 @@ export function buildShellRecordsFromClaudeOutputs(args: {
       worktreeId: args.worktreeId,
       agent: args.agent,
       command: cmd ?? out?.inferredCommand ?? 'Background shell',
+      cwd: extractCommandCwd(cmd) ?? args.cwd,
+      outputPath: out?.outputPath ?? null,
       outputTail: out?.outputTail ?? null,
       progress: out?.progress ?? null,
       pid: null,
@@ -291,6 +311,8 @@ export function buildShellRecordsFromClaudeOutputs(args: {
       worktreeId: args.worktreeId,
       agent: args.agent,
       command: settled.inferredCommand ?? `Background shell (${settled.taskId})`,
+      cwd: args.cwd,
+      outputPath: settled.outputPath,
       outputTail: settled.outputTail,
       progress: null,
       pid: null,

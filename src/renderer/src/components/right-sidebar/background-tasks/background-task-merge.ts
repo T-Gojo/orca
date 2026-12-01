@@ -105,6 +105,8 @@ export function mergeBackgroundTasks(args: MergeBackgroundTasksArgs): Background
         workerThread?.repo?.displayName ??
         (worktreeId ? (repoNameByWorktreeId.get(worktreeId) ?? null) : null),
       activityLine: buildBackgroundActivityLine(entry, worker),
+      cwd: null,
+      outputPath: null,
       outputTail: null,
       progressLabel: null,
       cpuPercent: null,
@@ -151,9 +153,15 @@ export function mergeBackgroundTasks(args: MergeBackgroundTasksArgs): Background
     })
   )
 
+  // Why startedAt, not updatedAt: live rows refresh updatedAt every poll, which reshuffled the list.
   items.sort((left, right) => {
     const rankDelta = STATE_SORT_RANK[left.state] - STATE_SORT_RANK[right.state]
-    return rankDelta !== 0 ? rankDelta : right.updatedAt - left.updatedAt
+    if (rankDelta !== 0) {
+      return rankDelta
+    }
+    const leftTime = left.isActive ? left.startedAt : (left.completedAt ?? left.updatedAt)
+    const rightTime = right.isActive ? right.startedAt : (right.completedAt ?? right.updatedAt)
+    return rightTime - leftTime || left.id.localeCompare(right.id)
   })
   return items
 }

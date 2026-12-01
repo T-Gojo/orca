@@ -1,5 +1,5 @@
+import { FORK_GROUP_SIDEBAR_BY_HOST, isSidebarHostScoped } from '../hosts/fork-host-grouping'
 import {
-  ALL_EXECUTION_HOSTS_SCOPE,
   normalizeExecutionHostOrder,
   parseExecutionHostId,
   type ExecutionHostId,
@@ -253,8 +253,12 @@ export function planSidebarFeedRows(
       hostOptions,
       normalizeExecutionHostOrder(view.workspaceHostOrder ?? domains.desktop?.workspaceHostOrder)
     ),
-    hostScoped:
-      view.workspaceHostScope !== ALL_EXECUTION_HOSTS_SCOPE || view.visibleWorkspaceHostIds !== null
+    // Fork: group by machine whenever several hosts exist (FORK.md §17).
+    hostScoped: isSidebarHostScoped({
+      workspaceHostScope: view.workspaceHostScope,
+      visibleWorkspaceHostIds: view.visibleWorkspaceHostIds,
+      hostCount: hostOptions.length
+    })
   }
 }
 
@@ -278,7 +282,7 @@ export function renderSidebarFeedRows(
     localHostLabel: view.localHostLabel,
     collapsedHostKeys: collapsed,
     forceCollapseHosts,
-    preferProjectGrouping: true
+    preferProjectGrouping: !FORK_GROUP_SIDEBAR_BY_HOST
   })
   const sectionRows = planned.hostScoped
     ? scopeHostSectionCollapse({ rows: sectioned, collapsedGroups: collapsed })

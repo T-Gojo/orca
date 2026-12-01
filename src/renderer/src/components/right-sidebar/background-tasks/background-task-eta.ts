@@ -53,6 +53,7 @@ export type BackgroundTaskEtaInput = {
     completedSteps: number | null
     totalSteps: number | null
     percent: number
+    stepsPerMinute?: number
   } | null
   commandHint?: string | null
   agentPrior?: AgentDurationPrior | null
@@ -65,6 +66,8 @@ export const MIN_COUNTDOWN_REMAINING_MS = 5_000
 export const OVERRUN_MULTIPLIER = 1.15
 const MIN_DURATION_MS = 5_000
 const MAX_DURATION_MS = 4 * 60 * 60 * 1000
+// Chromium-scale builds run 6-10h; measured step pacing may exceed the prior cap.
+const MAX_REMAINING_FROM_STEPS_MS = 24 * 60 * 60 * 1000
 const MIN_SUBAGENT_PACING_ELAPSED_MS = 5_000
 
 const EARLY_STAGE_RE = /^(accepted|starting|launching|initializing|setup|provisioning)/i
@@ -148,9 +151,34 @@ export function estimateBackgroundTaskEta(
     input.stepProgress.percent < 100
   ) {
     const progressRatio = clamp(input.stepProgress.percent / 100, 0.02, 0.99)
+    const { completedSteps, totalSteps, stepsPerMinute } = input.stepProgress
+    if (
+      stepsPerMinute !== undefined &&
+      stepsPerMinute > 0 &&
+      completedSteps !== null &&
+      totalSteps !== null &&
+      totalSteps > completedSteps
+    ) {
+      const remainingMs = clamp(
+        Math.round(((totalSteps - completedSteps) / stepsPerMinute) * 60_000),
+        MIN_COUNTDOWN_REMAINING_MS,
+        MAX_REMAINING_FROM_STEPS_MS
+      )
+      return {
+        kind: 'countdown',
+        remainingMs,
+        progressRatio,
+        expectedTotalMs: elapsedMs + remainingMs,
+        basis: 'steps'
+      }
+    }
     if (input.stepProgress.percent >= 2 && elapsedMs >= MIN_DURATION_MS) {
       const pacedRemaining = Math.round((elapsedMs * (1 - progressRatio)) / progressRatio)
-      const remainingMs = clamp(pacedRemaining, MIN_COUNTDOWN_REMAINING_MS, MAX_DURATION_MS)
+      const remainingMs = clamp(
+        pacedRemaining,
+        MIN_COUNTDOWN_REMAINING_MS,
+        MAX_REMAINING_FROM_STEPS_MS
+      )
       return {
         kind: 'countdown',
         remainingMs,

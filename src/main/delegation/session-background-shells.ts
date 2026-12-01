@@ -3,10 +3,14 @@ import { splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
 import { redactString } from '../../shared/observability/redactor'
 import type { BackgroundTaskShellRecord } from '../../shared/delegation/background-tasks-types'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
+import { getPtyIdForPaneKey } from '../ipc/pty/pane/key-state'
+import { getLocalPtyProvider } from '../ipc/pty/provider/registry'
 import {
   buildShellRecordsFromClaudeOutputs,
+  extractCommandCwd,
   readClaudeSessionTaskOutputs
 } from './claude-background-shell-logs'
+import { attachStepVelocity } from './background-shell-step-velocity'
 
 /** Fork: discovers live background shells & OS descendant jobs per session pane (FORK.md §13). */
 
@@ -149,6 +153,37 @@ function extractWorktreePath(worktreeId: string | null): string | null {
   return splitWorktreeIdForFilesystem(worktreeId)?.worktreePath ?? null
 }
 
+type PaneShellContext = ReturnType<typeof agentHookServer.readPaneBackgroundShellContexts>[number]
+
+/** Hook-less agents (Vibe, Kiro, OpenCode) never post a shell context; read the pane's own PTY root instead. */
+async function readPtyFallbackContext(
+  paneKey: string,
+  worktreeId: string | null
+): Promise<{ context: PaneShellContext; cwd: string | null } | null> {
+  const ptyId = getPtyIdForPaneKey(paneKey)
+  if (!ptyId) {
+    return null
+  }
+  const listed = await getLocalPtyProvider()
+    .listProcesses({ ptyIds: [ptyId], targetOwnerOnly: true, deadlineMs: 1_500 })
+    .catch(() => [])
+  const pty = listed.find((entry) => entry.id === ptyId)
+  if (!pty?.rootProcessId) {
+    return null
+  }
+  return {
+    context: {
+      paneKey,
+      worktreeId: pty.worktreeId ?? worktreeId,
+      agentType: null,
+      providerSessionId: null,
+      agentPid: pty.rootProcessId,
+      runningCommands: []
+    },
+    cwd: pty.cwd || null
+  }
+}
+
 export async function collectSessionBackgroundShells(options?: {
   paneKey?: string
   worktreeId?: string
@@ -166,6 +201,15 @@ export async function collectSessionBackgroundShells(options?: {
     return ctx.runningCommands.length > 0
   })
 
+  const cwdByPane = new Map<string, string | null>()
+  if (options?.paneKey && !targetContexts.some((ctx) => ctx.paneKey === options.paneKey)) {
+    const fallback = await readPtyFallbackContext(options.paneKey, options.worktreeId ?? null)
+    if (fallback) {
+      targetContexts.push(fallback.context)
+      cwdByPane.set(fallback.context.paneKey, fallback.cwd)
+    }
+  }
+
   if (targetContexts.length === 0) {
     return []
   }
@@ -176,6 +220,7 @@ export async function collectSessionBackgroundShells(options?: {
 
   for (const ctx of targetContexts) {
     const worktreePath = extractWorktreePath(ctx.worktreeId)
+    const paneCwd = cwdByPane.get(ctx.paneKey) ?? worktreePath
     const claudeOutputs =
       ctx.agentType === 'claude' && ctx.providerSessionId
         ? await readClaudeSessionTaskOutputs({
@@ -190,6 +235,7 @@ export async function collectSessionBackgroundShells(options?: {
         ? buildShellRecordsFromClaudeOutputs({
             paneKey: ctx.paneKey,
             worktreeId: ctx.worktreeId,
+            cwd: paneCwd,
             agent: ctx.agentType,
             runningCommands: ctx.runningCommands,
             outputs: claudeOutputs,
@@ -232,6 +278,8 @@ export async function collectSessionBackgroundShells(options?: {
           worktreeId: ctx.worktreeId,
           agent: ctx.agentType,
           command: redactString(proc.command).slice(0, 300),
+          cwd: extractCommandCwd(proc.command) ?? paneCwd,
+          outputPath: null,
           outputTail: null,
           progress: null,
           pid: proc.pid,
@@ -248,5 +296,6 @@ export async function collectSessionBackgroundShells(options?: {
     shells.push(...paneShells)
   }
 
+  attachStepVelocity(shells, nowMs)
   return shells
 }

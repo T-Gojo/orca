@@ -5,6 +5,8 @@ export type BackgroundTaskShellProgress = {
   totalSteps: number | null
   percent: number
   label: string
+  /** Recent completion rate from successive polls; absent until two samples span enough time. */
+  stepsPerMinute?: number
 }
 
 export type BackgroundTaskShellRecord = {
@@ -13,6 +15,10 @@ export type BackgroundTaskShellRecord = {
   worktreeId: string | null
   agent: string | null
   command: string
+  /** Folder the shell runs in: a leading `cd <dir>` in the command, else the pane's cwd. */
+  cwd: string | null
+  /** Live log file the panel can `tail -f` in a terminal tab; null when output only lives in the pane. */
+  outputPath: string | null
   outputTail: string | null
   progress: BackgroundTaskShellProgress | null
   pid: number | null

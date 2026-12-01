@@ -39,6 +39,10 @@ export type BackgroundTaskItem = {
   workspaceName: string | null
   repoName: string | null
   activityLine: string | null
+  /** Folder the task runs in, shown so parallel builds in different repos are distinguishable. */
+  cwd: string | null
+  /** Log file a click tails in a terminal tab; null means the owning pane holds the output. */
+  outputPath: string | null
   outputTail: string | null
   progressLabel: string | null
   cpuPercent: number | null

@@ -17,6 +17,7 @@ import {
   type BackgroundTaskEtaState
 } from './background-task-eta'
 import type { BackgroundTaskItem } from './background-task-merge'
+import { openBackgroundTaskLogTerminal } from './background-task-log-terminal'
 
 /** Fork: monochrome card showing a background shell, subagent, or child worker with live progress & ETA (FORK.md §13). */
 
@@ -103,21 +104,18 @@ function kindBadgeLabel(
   }
 }
 
-function etaLabel(
-  eta: BackgroundTaskEtaEstimate,
-  elapsedMs: number,
-  t: ReturnType<typeof useTranslate>
-): string {
+function etaLabel(eta: BackgroundTaskEtaEstimate, t: ReturnType<typeof useTranslate>): string {
   switch (eta.kind) {
     case 'countdown':
       return t('rightSidebar.backgroundTasks.etaCountdown', '~{{duration}} left (est.)', {
         duration: formatDurationCompact(eta.remainingMs ?? 0)
       })
     case 'overrun':
-      if (eta.expectedTotalMs !== null && elapsedMs > eta.expectedTotalMs) {
-        return `+${formatDurationCompact(elapsedMs - eta.expectedTotalMs)} past ~${formatDurationCompact(eta.expectedTotalMs)} (est.)`
-      }
-      return t('rightSidebar.backgroundTasks.etaOverrun', 'Still running (est.)')
+      // Why no "+Xh past" figure: a guess already proven wrong only grew more misleading each tick.
+      return t(
+        'rightSidebar.backgroundTasks.etaOverrunNoEstimate',
+        'Longer than usual · no estimate'
+      )
     case 'waiting':
       return t('rightSidebar.backgroundTasks.etaWaiting', 'Waiting on input')
     case 'stalled':
@@ -127,6 +125,13 @@ function etaLabel(
     case 'unknown':
       return t('rightSidebar.backgroundTasks.etaUnknown', 'Estimating…')
   }
+}
+
+function shortenFolder(path: string): string {
+  const home = /^(\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/.exec(path)?.[0]
+  const withHome = home ? `~${path.slice(home.length)}` : path
+  const parts = withHome.split(/[\\/]/).filter(Boolean)
+  return parts.length > 3 ? `…/${parts.slice(-3).join('/')}` : withHome
 }
 
 function etaBasisTooltip(
@@ -182,7 +187,7 @@ export const BackgroundTaskCard = React.memo(function BackgroundTaskCard({
   const elapsedText = t('rightSidebar.backgroundTasks.elapsed', 'Elapsed {{duration}}', {
     duration: formatDurationCompact(elapsedMs)
   })
-  const etaText = etaLabel(item.eta, elapsedMs, t)
+  const etaText = etaLabel(item.eta, t)
   const etaTip = etaBasisTooltip(item.eta, agentLabel, t)
 
   const metadataParts = [
@@ -196,9 +201,14 @@ export const BackgroundTaskCard = React.memo(function BackgroundTaskCard({
     item.pid !== null ? `PID ${item.pid}` : null
   ].filter((part): part is string => Boolean(part))
 
-  const canReveal = item.revealTarget !== null
+  const logWorktreeId = item.worktreeId ?? item.revealTarget?.worktreeId ?? null
+  const canFollowLog = item.outputPath !== null && logWorktreeId !== null
+  const canReveal = canFollowLog || item.revealTarget !== null
+  // Why a terminal tab: following the real log like the CLI does costs no extra renderer UI.
   const handleReveal = (): void => {
-    if (item.revealTarget) {
+    if (canFollowLog && item.outputPath && logWorktreeId) {
+      openBackgroundTaskLogTerminal({ worktreeId: logWorktreeId, outputPath: item.outputPath })
+    } else if (item.revealTarget) {
       revealDashboardAgent(item.revealTarget)
     }
   }
@@ -206,6 +216,11 @@ export const BackgroundTaskCard = React.memo(function BackgroundTaskCard({
   return (
     <div
       role={canReveal ? 'button' : undefined}
+      title={
+        canFollowLog
+          ? t('rightSidebar.backgroundTasks.followLog', 'Open live output in a terminal tab')
+          : undefined
+      }
       tabIndex={canReveal ? 0 : undefined}
       onClick={canReveal ? handleReveal : undefined}
       onKeyDown={
@@ -272,6 +287,14 @@ export const BackgroundTaskCard = React.memo(function BackgroundTaskCard({
           {metadataParts.length > 0 ? (
             <div className="mt-1 truncate text-2xs text-muted-foreground tabular-nums">
               {metadataParts.join(' · ')}
+            </div>
+          ) : null}
+
+          {item.cwd ? (
+            <div className="mt-0.5 truncate text-2xs text-muted-foreground" title={item.cwd}>
+              {t('rightSidebar.backgroundTasks.runningIn', 'in {{folder}}', {
+                folder: shortenFolder(item.cwd)
+              })}
             </div>
           ) : null}
 

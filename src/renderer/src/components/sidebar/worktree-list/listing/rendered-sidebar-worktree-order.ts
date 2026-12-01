@@ -28,6 +28,7 @@ import {
   type HostSectionRow
 } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 import { orderHostSectionOptions } from '../../../../../../shared/sidebar-list/hosts/host-section-order'
+import { FORK_GROUP_SIDEBAR_BY_HOST } from '../../../../../../shared/sidebar-list/hosts/fork-host-grouping'
 import { buildSidebarHostOptions } from '../controls/sidebar-host-options'
 import { getLogicalRepoOrderRankById } from '../../../../../../shared/sidebar-list/sections/project-section-order'
 import { getRenderedWorktreesInSidebarOrder } from '../navigation/worktree-sidebar-row-preference'
@@ -115,8 +116,11 @@ export function computeRenderedSidebarRows(
   }).render(state.collapsedGroups)
 
   // Build the host registry only when sections may affect order; zero/one-host cases still safely no-op.
+  // Fork: host sections render by default once several hosts exist (FORK.md §17).
   const needsHostSections =
-    state.workspaceHostScope !== ALL_EXECUTION_HOSTS_SCOPE || state.visibleWorkspaceHostIds != null
+    FORK_GROUP_SIDEBAR_BY_HOST ||
+    state.workspaceHostScope !== ALL_EXECUTION_HOSTS_SCOPE ||
+    state.visibleWorkspaceHostIds != null
   return needsHostSections
     ? addHostSectionRows({
         rows,
@@ -138,7 +142,7 @@ export function computeRenderedSidebarRows(
         localHostLabel: getLocalExecutionHostLabel(),
         collapsedHostKeys: state.collapsedGroups,
         forceCollapseHosts: false,
-        preferProjectGrouping: true
+        preferProjectGrouping: !FORK_GROUP_SIDEBAR_BY_HOST
       })
     : rows
 }
