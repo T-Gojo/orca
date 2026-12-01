@@ -20,7 +20,7 @@ import {
   turnOnUsageLimitAutoContinue,
   type NativeChatUsageLimitAutoContinueState
 } from './native-chat-usage-limit-auto-continue-setting'
-import { useUsageLimitContinueClock } from './use-usage-limit-continue-clock'
+import { useUsageLimitContinueClock, useUsageLimitLocalDay } from './use-usage-limit-continue-clock'
 import { USAGE_LIMIT_COPY_CAP, usageLimitCopyText } from './native-chat-usage-limit-copy-text'
 import { usageLimitRowWords, type UsageLimitPhase } from './native-chat-usage-limit-row-words'
 import {
@@ -218,6 +218,8 @@ function UsageLimitCard({
       : passed
         ? 'ready'
         : 'waiting'
+  // Only a waiting row, or an unknown reset with a schedule, shows a day-relative time.
+  useUsageLimitLocalDay(phase === 'waiting' || (phase === 'unknown' && scheduled !== null))
   const autoTime = scheduled ? formatUsageLimitResetClock(scheduled.resetsAt) : null
   const sameTime = scheduled !== null && scheduled.resetsAt === manualAt
   const words = usageLimitRowWords(

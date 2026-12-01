@@ -165,7 +165,7 @@ export async function retireOutgrownStructuredAgentSessionChild(
   })
   if (
     !(
-      (child.phase !== 'starting' && !child.close && facts.signedOut) ||
+      (child.phase !== 'starting' && !child.close && (facts.signedOut || facts.usageLimited)) ||
       picksNewLaunchModel(facts.nextMessage, deps.next, deps.requiresModelTransitionRestart) ||
       (await launchedWithOtherPermissionMode(
         session.child,

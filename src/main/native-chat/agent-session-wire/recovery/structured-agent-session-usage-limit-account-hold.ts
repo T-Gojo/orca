@@ -4,10 +4,7 @@ import {
   NATIVE_CHAT_USAGE_LIMIT_MAX_OVERDUE_MS,
   type NativeChatUsageLimitCut
 } from '../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
-import {
-  agentSessionAccountHomePath,
-  type AgentSessionAccountHome
-} from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import {
   switchFreeIdentity,
   usageLimitContinueIdentity as identity,
@@ -28,6 +25,9 @@ import {
   UsageLimitRelaunchedCuts,
   usageLimitCutLaunch
 } from './structured-agent-session-usage-limit-relaunch'
+import type { UsageLimitContinueDeps } from './structured-agent-session-usage-limit-continue-deps'
+import { UsageLimitAccountMoves } from './structured-agent-session-usage-limit-account-moves'
+import { UsageLimitPassReads } from './structured-agent-session-usage-limit-pass-reads'
 
 type Hold = {
   cut: string
@@ -54,16 +54,13 @@ export class UsageLimitAccountHolds {
   private readonly scopes = new Map<string, UsageLimitAccountScope | undefined>()
   /** What each chat's attribution was computed under. */
   private readonly bindings = new Map<string, UsageLimitAttributionBinding>()
-  /** When each chat was first seen continuing on another account than the one its cut hit. */
-  private readonly movedSince = new Map<
-    string,
-    { cut: string; to: AgentSessionAccountHome; at: number }
-  >()
+  private readonly movedSince: UsageLimitAccountMoves
   private readonly relaunched = new UsageLimitRelaunchedCuts()
-  /** Shared by every chat of a pass and keyed by source witness: work scales with accounts and
-   *  their changes, not chats. */
-  private launchHomes = new Map<string, Promise<AgentSessionAccountHome | null>>()
-  private readings = new Map<string, Promise<UsageLimitAccountScope | undefined>>()
+  private readonly pass = new UsageLimitPassReads()
+
+  constructor(agentHasOpenWork?: UsageLimitContinueDeps['agentHasOpenWork']) {
+    this.movedSince = new UsageLimitAccountMoves(agentHasOpenWork)
+  }
 
   get size(): number {
     return this.holds.size + this.scopes.size + this.bindings.size
@@ -71,8 +68,7 @@ export class UsageLimitAccountHolds {
 
   /** Launch homes and readings resolve again, once each, from here on. */
   beginPass(): void {
-    this.launchHomes = new Map()
-    this.readings = new Map()
+    this.pass.begin()
   }
 
   /** Re-attributed each pass: the account a chat continues on follows the host's selection. The
@@ -89,7 +85,6 @@ export class UsageLimitAccountHolds {
       cut: switchFreeIdentity(limited),
       ...usageLimitCutLaunch(record?.launchedAccount, limited.fence)
     }
-    const read = host.usageLimitAutoContinue?.accountUsage
     const binding = attributionBinding(host, record)
     let scope: UsageLimitAccountScope | undefined
     let movedTo: AgentSessionAccountHome | null = null
@@ -97,26 +92,14 @@ export class UsageLimitAccountHolds {
     try {
       // WSL readings never reach this host, so a WSL launch keeps the cut's own reset.
       if (record && record.location.wslDistro === null) {
-        // Off WSL a launch home follows only the provider's selection, never the chat.
-        const target = JSON.stringify([binding.witness, record.provider])
-        let launch = this.launchHomes.get(target)
-        if (!launch) {
-          launch = (async () => (await host.launchAccountHome?.(record)) ?? null)()
-          this.launchHomes.set(target, launch)
-        }
-        const home = (await launch) ?? record.accountHome
+        let home = (await this.pass.launchHome(host, record, binding.witness)) ?? record.accountHome
         movedTo = hit.home && !sameAccountHome(home, hit.home) ? home : null
-        relaunchedOn = hit.relaunched ? home : null
-        const path = agentSessionAccountHomePath(home)
-        if (read && home && path) {
-          const key = JSON.stringify([binding.witness, record.provider, path])
-          let reading = this.readings.get(key)
-          if (!reading) {
-            reading = read(record.provider, home)
-            this.readings.set(key, reading)
-          }
-          scope = await reading
+        if (movedTo && (await this.movedSince.cutAgentHasOpenWork(id, limited.fence))) {
+          home = hit.home ?? home
+          movedTo = null
         }
+        relaunchedOn = hit.relaunched ? home : null
+        scope = await this.pass.reading(host, record, binding.witness, home)
       }
     } catch {
       // No attributable account this pass: the cut's own reset and any hold already seen decide.
@@ -127,13 +110,7 @@ export class UsageLimitAccountHolds {
     }
     this.scopes.set(id, scope)
     this.bindings.set(id, binding)
-    const since = this.movedSince.get(id)
-    if (!movedTo) {
-      this.movedSince.delete(id)
-    } else if (since?.cut !== hit.cut || !sameAccountHome(since.to, movedTo)) {
-      // Each destination counts from when it was chosen, so an older reading of it never releases.
-      this.movedSince.set(id, { cut: hit.cut, to: movedTo, at: now })
-    }
+    this.movedSince.note(id, hit.cut, movedTo, now)
     this.relaunched.note(id, hit.cut, relaunchedOn, hit.launchFence, now)
   }
 
@@ -148,6 +125,21 @@ export class UsageLimitAccountHolds {
   /** What the chat's attribution was computed under; a send binds to this. */
   attributionBinding(id: string): UsageLimitAttributionBinding | undefined {
     return this.bindings.get(id)
+  }
+
+  /** Asked again just before an early send: the agent may have taken on work since the pass. */
+  async stillDue(
+    id: string,
+    cut: HostUsageLimitCut & { resetsAt: number },
+    host: AttributionHost,
+    binding: UsageLimitAttributionBinding | undefined,
+    now: number
+  ): Promise<boolean> {
+    return (
+      !(await this.movedSince.blocked(id, cut)) &&
+      this.bindingHolds(id, host, binding) &&
+      this.ready(id, cut, now)
+    )
   }
 
   bindingHolds(
@@ -171,7 +163,8 @@ export class UsageLimitAccountHolds {
   }
 
   retain(shown: ReadonlySet<string>): void {
-    for (const cache of [this.holds, this.scopes, this.bindings, this.movedSince]) {
+    this.movedSince.retain(shown)
+    for (const cache of [this.holds, this.scopes, this.bindings]) {
       for (const id of cache.keys()) {
         if (!shown.has(id)) {
           cache.delete(id)

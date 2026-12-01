@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
+import { useNowSnapshot } from '@/lib/window-activity/use-now'
 
 const MAX_TIMEOUT_MS = 2_147_483_647
 
@@ -38,4 +39,15 @@ export function useUsageLimitContinueClock(at: number | undefined): boolean {
     return `${passed ? 'ready' : 'waiting'}|${now.toDateString()}|${zone}`
   })
   return snapshot.startsWith('ready|')
+}
+
+const LOCAL_DAY_CLOCK_MS = 60_000
+
+const localDayAndZone = (now: number): string =>
+  `${new Date(now).toDateString()}|${Intl.DateTimeFormat().resolvedOptions().timeZone}`
+
+/** Re-renders day-relative reset times within a minute of local midnight or a time-zone change
+ *  while the window stays focused; rides the shared, visibility-gated minute clock. */
+export function useUsageLimitLocalDay(enabled: boolean): void {
+  useNowSnapshot(LOCAL_DAY_CLOCK_MS, localDayAndZone, enabled)
 }

@@ -17,6 +17,9 @@ export type UsageLimitContinueDeps = UsageLimitCutReads & {
     >
   }
   serialize: <T>(id: string, run: () => Promise<T>) => Promise<T>
+  /** Whether the chat's live agent ran the turn at `fence` and still has open work. A wake-up owed
+   *  for a settled task does not count: a send to it ends that debt in one turn. */
+  agentHasOpenWork?: (id: string, fence: number) => Promise<boolean>
   send: (
     params: Parameters<typeof sendStructuredAgentSessionTurn>[2]
   ) => ReturnType<typeof sendStructuredAgentSessionTurn>

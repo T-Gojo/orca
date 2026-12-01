@@ -28,8 +28,6 @@ type Cut = HostUsageLimitCut & { resetsAt: number; turnEndedAt: number }
  *  and goes never clears an unconfirmed send. */
 type Attempt = { identity: string; count: number; at: number; unconfirmed?: boolean }
 
-export { readSavedUsageLimitCut } from './structured-agent-session-usage-limit-chain'
-
 /** Scheduling is derived from the current cut; only a person's cancellation survives restart. */
 export class StructuredAgentSessionUsageLimitContinue {
   private timer: ReturnType<typeof setInterval> | undefined
@@ -37,7 +35,7 @@ export class StructuredAgentSessionUsageLimitContinue {
   private running = false
   private disposed = false
   private readonly attempts = new Map<string, Attempt>()
-  private readonly holds = new UsageLimitAccountHolds()
+  private readonly holds: UsageLimitAccountHolds
   private readonly cold: UsageLimitColdCuts
   private shown = new Set<string>()
   private readonly told = new Set<(sessionId?: string) => void>()
@@ -50,6 +48,7 @@ export class StructuredAgentSessionUsageLimitContinue {
   }
 
   constructor(private readonly deps: UsageLimitContinueDeps) {
+    this.holds = new UsageLimitAccountHolds(deps.agentHasOpenWork)
     const switchReset = (id: string, cut: HostUsageLimitCut) =>
       this.holds.withSwitchReset(id, cut, deps.now())
     this.cold = new UsageLimitColdCuts({ ...deps, logger: deps.host.logger, switchReset })
@@ -313,8 +312,7 @@ export class StructuredAgentSessionUsageLimitContinue {
             !current ||
             identity(current) !== identity(cut) ||
             !this.eligible(id, current) ||
-            !this.holds.bindingHolds(id, this.deps.host, binding) ||
-            !this.holds.ready(id, current, this.deps.now())
+            !(await this.holds.stillDue(id, current, this.deps.host, binding, this.deps.now()))
           ) {
             throw new RestartContinuationSupersededError()
           }
