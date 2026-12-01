@@ -20,7 +20,9 @@ weekly usage and pace, each worker agent's best accounts with reset clocks, quot
 unused, each agent's tier, and the best light and strong route. The user's goal is to run long
 sessions that use every account's quota (5h and weekly) before it resets, without the work
 suffering. Act on it with judgment and never ask the user first. If you are an Orca worker yourself
-(your prompt is a coordinator's brief), never delegate further.
+(your prompt is a coordinator's brief), never delegate further: Orca refuses `worker-start` from a
+worker. Do the task yourself; you may still read sibling workers (`orchestration check`) and message
+them (`orchestration send` / `ask`).
 
 ## Deciding who does what
 

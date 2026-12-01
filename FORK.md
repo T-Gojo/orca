@@ -307,6 +307,12 @@ result. It builds on upstream's `orca orchestration` (workers, `worker_done`, `s
   `src/main/runtime/rpc/methods/accounts/antigravity-import-bridge-hub-method.ts`, still **last** in
   `ANTIGRAVITY_ACCOUNT_METHODS` (upstream tests index into that array).
 
+- **No nested fan-out (2026-12):** a worker started by an orchestrator may not start more workers.
+  `assertWorkerMayNotStartWorkers` (`src/main/runtime/rpc/methods/orchestration/worker/start/admission/worker-nesting-guard.ts`,
+  hooked into `worker-start-method.ts`) refuses `worker-start` when the caller is itself a worker dispatch; follow-ups to an
+  existing worker, `check`, `ask` and `send` still work, so workers can read and message siblings. Opt out with
+  `ORCA_ALLOW_NESTED_WORKERS=1`. The `agent-delegation` skill says so up front.
+
 ### 10. Multiple accounts for Mistral Vibe
 
 Mistral Vibe keeps one API key at a time, read from env, `~/.vibe/.env` or the macOS keychain. Orca saves a
@@ -558,6 +564,20 @@ under an explicit host filter. With a single host nothing changes.
 - **Files:** `src/shared/sidebar-list/hosts/fork-host-grouping.ts` (`FORK_GROUP_SIDEBAR_BY_HOST`, `isSidebarHostScoped`).
 - **Hooks into:** `use-section-rows.ts`, `sidebar-feed-rows.ts` (`hostScoped`, `preferProjectGrouping`), and
   `rendered-sidebar-worktree-order.ts` (`needsHostSections`) so keyboard order matches the rendered sections.
+
+### 18. Memory-pressure governor (bots pause, idle chats stop sooner)
+
+Every 30 s the main process samples memory pressure (`kern.memorystatus_vm_pressure_level` on macOS, `MemAvailable` on
+Linux, free-memory ratio on Windows). While it is elevated or critical:
+
+- the native-chat idle-stop window shrinks to 5 min (elevated) / 2 min (critical), so idle chat agent processes exit sooner
+  (even with "Never"); working chats are untouched;
+- after ~1 min of pressure every unpaused bot is paused (mail held, nothing dropped). Only bots it paused are resumed, after
+  ~5 min of normal memory, with their held mail released. The set survives restarts in
+  `<userData>/memory-pressure-paused-bots.json`. The per-bot Pause/Resume in the bot menu still works manually.
+
+- **Files:** `src/main/resource-governor/memory-pressure-level.ts`, `src/main/resource-governor/memory-pressure-governor.ts`.
+- **Hooks into:** `core-runtime-activation.ts` (starts it), `workspace-process-listing.ts` (`idleSweep.idleMs`).
 
 ### Upstream gate notes (main-process rules)
 

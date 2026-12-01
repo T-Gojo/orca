@@ -195,6 +195,10 @@ export async function activateBackendRuntime(
     }
   })
   profileShutdown.paneGrids = runtime
+  // Fork: memory-pressure governor pauses bots and shortens chat idle stops (FORK.md §18).
+  const { startMemoryPressureGovernor } =
+    await import('../resource-governor/memory-pressure-governor')
+  startMemoryPressureGovernor(runtime)
   profileShutdown.paintLedger = runtime
   runtime.beginStructuredAgentSessionStartupOpen(chatJournal.maintenanceAfter, chatJournal.open)
   // Agent detection answers RPC before release reclaim below, and must count Orca's copies then too.

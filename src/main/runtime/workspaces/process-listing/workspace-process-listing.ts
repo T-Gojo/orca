@@ -1,3 +1,4 @@
+import { pressureIdleStopMs } from '../../../resource-governor/memory-pressure-level'
 import { crewChatStatusChange } from '../../orchestration/crew/crew-changes'
 import { getRepoHostIdentityForParts } from '../../../../shared/repository/repo-host-identity'
 import { createRepoRowExecutionHostLookup } from '../../../../shared/execution-host/worktree-execution-host-resolution'
@@ -58,7 +59,6 @@ import {
 } from '../catalog/runtime-visible-catalog'
 import { isWorkspaceNotificationMuted } from '../../push/notifications/workspace-notification-mute'
 import { WorkerAutoReleaseActivity } from '../../orchestration/terminal-authority/release/worker-auto-release-activity'
-import { nativeChatIdleStopMs } from '../../../../shared/native-chat/settings/native-chat-idle-stop'
 import { prWatchWorkspaceSources } from '../../agent-session/lifecycle/pr-watch-workspace-sources'
 import { startPRWatchRuntime } from '../../agent-session/lifecycle/pr-watch-runtime'
 import { workerDockFailureSink } from '../../orchestration/dock/worker-dock-provider-failures'
@@ -268,7 +268,7 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
         ...this.botStructuredSessionHostDeps(() => this.requireStore()),
         claudeCliFlags: claudeCliFlagSupport,
         usageLimitAutoContinue: this.usageLimitAutoContinueHostDeps(),
-        idleSweep: { idleMs: () => nativeChatIdleStopMs(this.requireStore().getSettings()) },
+        idleSweep: { idleMs: () => pressureIdleStopMs(this.requireStore().getSettings()) }, // Fork §18
         nativeChatVisuals: {
           isEnabled: () => this.requireStore().getSettings().nativeChatInlineVisuals !== false
         },

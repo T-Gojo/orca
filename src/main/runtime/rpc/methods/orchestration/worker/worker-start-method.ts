@@ -14,6 +14,7 @@ import {
   qualifyLiveWorkerFollowUp
 } from './start/admission/worker-start-authority'
 import { parseTaskDeps } from './start/admission/task-deps-argument'
+import { assertWorkerMayNotStartWorkers } from './start/admission/worker-nesting-guard'
 import { WorkerStartParams } from '../../../../../../shared/rpc-contract/orchestration/orchestration-worker-start-params'
 import {
   isWorkerStartTimeoutWithinTimerLimit,
@@ -256,6 +257,7 @@ export async function prepareWorkerStart(
       `Task ${params.task} was not found in Run ${bindRun().run.id}.`
     )
   }
+  assertWorkerMayNotStartWorkers(helperCreator, followUp) // Fork: FORK.md §8
   if (helperCreator && !followUp) {
     assertHelperStartScope(db, helperCreator, {
       task: existingTask,
