@@ -9,7 +9,7 @@
 #   config/scripts/fork.sh install        # replace /Applications/Orca.app with that build (quit Orca first)
 #   config/scripts/fork.sh skills         # install the fork's agent skills (fork/skills) for every CLI
 #   config/scripts/fork.sh hooks          # install the auto-delegation hooks (fork/hooks: Claude Code,
-#                                         # Codex and Kiro; Antigravity/Vibe/OpenCode have no hook yet)
+#                                         # Codex and Kiro; Antigravity/OpenCode have no hook; Vibe hooks.toml not wired yet)
 #   config/scripts/fork.sh mcp            # configure browser-use, dusk, and computer-use MCP for all 6 CLIs
 #   config/scripts/fork.sh mobile-build   # build standalone Android release APK (arm64-v8a by default)
 #   config/scripts/fork.sh mobile-install # install built Android APK over ADB (--serial <id>, --remove-old)

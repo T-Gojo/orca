@@ -3,7 +3,7 @@
 This repository is a personal fork of [stablyai/orca](https://github.com/stablyai/orca) (`upstream`),
 kept at `T-Gojo/orca` (`origin`). All fork work lives on `main`. There are no other long-lived branches.
 
-**Upstream cutoff / last reviewed commit:** `fd05416de7c9` (`2026-11-25`, stored in `fork/UPSTREAM_CUTOFF`).
+**Upstream cutoff / last reviewed commit:** `82e701285e37` (`2026-12-01`, stored in `fork/UPSTREAM_CUTOFF`).
 Going forward, instead of doing full `git merge upstream/main` merges, this fork tracks upstream manually every
 2–3 days via `config/scripts/fork.sh upstream-check` and selectively cherry-picks or re-implements only the
 upstream features and fixes we want natively on `main`.
@@ -629,3 +629,13 @@ Instead, every 2–3 days (manually triggered):
    - Because desktop and mobile APKs are built together from this repo, direct LAN/Tailscale mobile control stays self-contained; watch upstream cloud-relay / protocol changes only if using stablyai's cloud relay.
    - `src/shared/rpc-contract/rpc-params-catalog.generated.ts`: always regenerate via `pnpm run generate:rpc-params-catalog`; never hand-edit.
    - Comments starting with `Fork:` in upstream-origin files mark fork-owned hooks so they remain easy to locate.
+
+### Review log
+
+- **2026-12-02** (`fd05416de7c9..82e701285e37`, 2,291 commits, no full merge): ported `52a5ff8a887` (stop pinning terminal
+  reattach snapshots, drop the 4 GB V8 heap override). Wanted but deferred because each depends on earlier upstream
+  refactors that conflict with fork code (port by re-implementation later): `32b52764df1` + `54e5a486488` (Claude
+  Monitors out of background-task rows), `82e701285e3` + `372cfc52c8f` + `2eb162f4372` (usage-limit continuation),
+  `9c75c6285cc` (attribute usage by the reading's account), `f5926c5f305`, `be8620deca4`, `9fb5971846c`, `43e8b879830`
+  (Antigravity sign-in/usage/resume), `845a49fdab0` (streaming checkpoint throttling). Skipped: the Rust
+  `orca-terminal-host` daemon series (`7307d4484de` and related), `f7f596c96f1` and its revert.
