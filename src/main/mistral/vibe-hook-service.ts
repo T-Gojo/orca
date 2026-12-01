@@ -1,18 +1,9 @@
 // Fork (FORK.md §10): Orca status hooks for Mistral Vibe (2.21+) in `$VIBE_HOME/hooks.toml`.
-import {
-  chmodSync,
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  statSync,
-  unlinkSync,
-  writeFileSync
-} from 'node:fs'
-import { randomUUID } from 'node:crypto'
+// Status readers are synchronous registry callbacks, so only getStatus reads synchronously.
+import { existsSync, readFileSync } from 'node:fs'
+import { access, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, join, posix as pathPosix } from 'node:path'
+import { join, posix as pathPosix } from 'node:path'
 import type { SFTPWrapper } from 'ssh2'
 import type {
   AgentHookInstallState,
@@ -24,8 +15,11 @@ import { createManagedCommandMatcher } from '../agent-hooks/installation/command
 import { wrapPosixHookCommand } from '../agent-hooks/installation/commands/posix-hook-command'
 import { wrapWindowsBatchHookCommand } from '../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
 import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/managed-hook-script-path'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import { writeManagedScriptRemote } from '../agent-hooks/installation/scripts/managed-script-write-remote'
 import {
   readTextFileRemote,
@@ -130,7 +124,7 @@ function statusFromText(configPath: string, text: string): AgentHookInstallStatu
 }
 
 /** Empty means missing; null means unreadable. */
-function readHooksToml(path: string): string | null {
+function readHooksTomlSync(path: string): string | null {
   try {
     return readFileSync(path, 'utf-8')
   } catch (error) {
@@ -138,40 +132,26 @@ function readHooksToml(path: string): string | null {
   }
 }
 
-// Atomic rename with a rolling backup, like the other TOML-config agents.
-function writeHooksToml(path: string, text: string): void {
-  const dir = dirname(path)
-  mkdirSync(dir, { recursive: true })
-  let mode = 0o600
-  if (existsSync(path)) {
-    if (readHooksToml(path) === text) {
-      return
-    }
-    try {
-      mode = statSync(path).mode & 0o777
-    } catch (error) {
-      if (!isDefinitiveAbsence(error)) {
-        throw error
-      }
-    }
-  }
-  const tmpPath = join(dir, `.${Date.now()}-${randomUUID()}.tmp`)
+async function readHooksToml(path: string): Promise<string | null> {
   try {
-    writeFileSync(tmpPath, text, { encoding: 'utf-8', mode: 0o600 })
-    chmodSync(tmpPath, mode)
-    if (existsSync(path)) {
-      copyFileSync(path, `${path}.bak`)
-    }
-    renameSync(tmpPath, path)
-  } finally {
-    if (existsSync(tmpPath)) {
-      try {
-        unlinkSync(tmpPath)
-      } catch {
-        // best effort
-      }
-    }
+    return await readFile(path, 'utf-8')
+  } catch (error) {
+    return isDefinitiveAbsence(error) ? '' : null
   }
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false
+  )
+}
+
+async function statusAfterWrite(path: string, text: string): Promise<AgentHookInstallStatus> {
+  const result = statusFromText(path, text)
+  return result.managedHooksPresent && !(await pathExists(getManagedScriptPath()))
+    ? { ...result, state: 'partial', detail: 'Managed hook script missing' }
+    : result
 }
 
 export class VibeHookService {
@@ -181,7 +161,7 @@ export class VibeHookService {
 
   getStatus(): AgentHookInstallStatus {
     const path = getHooksPath()
-    const text = readHooksToml(path)
+    const text = readHooksTomlSync(path)
     if (text === null) {
       return status(path, 'error', 'Could not read Vibe hooks.toml')
     }
@@ -191,20 +171,22 @@ export class VibeHookService {
       : result
   }
 
-  install(): AgentHookInstallStatus {
+  async install(): Promise<AgentHookInstallStatus> {
     const path = getHooksPath()
-    const text = readHooksToml(path)
-    if (text === null || hasInlineVibeHooksArray(text)) {
-      return this.getStatus()
+    const text = await readHooksToml(path)
+    if (text === null) {
+      return status(path, 'error', 'Could not read Vibe hooks.toml')
+    }
+    if (hasInlineVibeHooksArray(text)) {
+      return statusAfterWrite(path, text)
     }
     const scriptPath = getManagedScriptPath()
     // Write the script first so hooks.toml never points at a missing file.
-    writeManagedScript(scriptPath, getManagedScript())
-    writeHooksToml(
-      path,
-      applyManagedVibeHooks(text, getManagedCommand(scriptPath), isManagedVibeCommand)
-    )
-    return this.getStatus()
+    await restoreManagedScript(scriptPath, getManagedScript())
+    const next = applyManagedVibeHooks(text, getManagedCommand(scriptPath), isManagedVibeCommand)
+    // The JSON writer's atomic rename, mode and rolling backup work on any pre-serialized text.
+    await writeHooksJsonAsync(path, {}, { serialized: next })
+    return statusAfterWrite(path, next)
   }
 
   /** SSH hosts run hooks through sh; Vibe's default home there. */
@@ -229,17 +211,17 @@ export class VibeHookService {
     }
   }
 
-  remove(): AgentHookInstallStatus {
+  async remove(): Promise<AgentHookInstallStatus> {
     const path = getHooksPath()
-    const text = readHooksToml(path)
+    const text = await readHooksToml(path)
     if (text === null) {
-      return this.getStatus()
+      return status(path, 'error', 'Could not read Vibe hooks.toml')
     }
     const next = removeManagedVibeHooks(text, isManagedVibeCommand)
     if (next.changed) {
-      writeHooksToml(path, next.text)
+      await writeHooksJsonAsync(path, {}, { serialized: next.text })
     }
-    return this.getStatus()
+    return statusAfterWrite(path, next.text)
   }
 }
 

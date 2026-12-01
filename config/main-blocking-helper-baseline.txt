@@ -771,6 +771,7 @@
 1 src/main/media/media-preview-protocol.ts
 1 src/main/memory/hydrate-local-pty-registry.ts
 13 src/main/mimo/hook-service.ts
+1 src/main/mistral/vibe-hook-service.ts # why: getStatus only; registry status readers are sync and run one-shot (uninstall, hooks-off with kept entries)
 1 src/main/muse-usage/muse-usage-provider.ts
 1 src/main/muse-usage/store.ts
 8 src/main/muse/hook-service.ts

@@ -286,6 +286,7 @@
 1 src/main/managed-server/install/orcad-deployment-target.ts
 2 src/main/managed-server/install/remote-versioned-install.ts
 13 src/main/mimo/hook-service.ts
+2 src/main/mistral/vibe-hook-service.ts # why: getStatus only; registry status readers are sync and run one-shot (uninstall, hooks-off with kept entries)
 1 src/main/muse/hook-config-json.ts
 4 src/main/muse/hook-service.ts
 2 src/main/native-chat/agent-session-attachments/agent-session-attachment-claims.ts
