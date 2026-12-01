@@ -27,7 +27,9 @@ export const HOOK_SOURCE_BY_PATHNAME: Readonly<Record<string, AgentHookSource>> 
   '/hook/zcode': 'zcode',
   '/hook/dsh': 'dsh',
   '/hook/jcode': 'jcode',
-  '/hook/kiro': 'kiro'
+  '/hook/kiro': 'kiro',
+  // Fork (FORK.md §10)
+  '/hook/mistral-vibe': 'mistral-vibe'
 })
 
 export function resolveHookSource(pathname: string): AgentHookSource | null {

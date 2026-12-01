@@ -215,7 +215,8 @@ result. It builds on upstream's `orca orchestration` (workers, `worker_done`, `s
     account's key (unread usage). Profile tier `standard`; `agentOrder` behaves like mistral-vibe's.
 - **Auto-delegation (on by default):** `fork/hooks/orca-auto-delegation.sh` is a `UserPromptSubmit`
   hook for every coordinator CLI (Claude Code `~/.claude/settings.json`, Codex `~/.codex/hooks.json`,
-  Kiro `~/.kiro/hooks/orca-auto-delegation.json`; registered by `fork.sh install` or
+  Kiro `~/.kiro/hooks/orca-auto-delegation.json`, Mistral Vibe's `pre_agent` in `~/.vibe/hooks.toml`;
+  registered by `fork.sh install` or
   `fork.sh hooks`, next to Orca's own hook entries, which Orca's installer leaves alone). In an Orca
   terminal it adds the **usage brief** (`orca delegation advice`) to every prompt: the coordinator's
   own 5h/weekly usage and pace (when it would run out before reset, or how much of its own quota
@@ -263,11 +264,18 @@ result. It builds on upstream's `orca orchestration` (workers, `worker_done`, `s
   - **kiro:** standalone `~/.kiro/hooks/orca-auto-delegation.json`, mirroring Orca's own
     `orca-agent-status.json` entry shape (`UserPromptSubmit` trigger, pane guard, `-f/-r/-x` checks,
     stdin drain fallback; `ORCA_DELEGATION_AGENT=kiro`) + skill in `~/.kiro/skills`.
-  - **antigravity / vibe / opencode:** skill only — their per-prompt hook paths are UNCONFIRMED, so
+  - **vibe:** a `pre_agent` `[[hooks]]` table (`match = "main"`, timeout 8) in its own
+    `# >>> orca-auto-delegation (fork.sh) >>>` marker block of `$VIBE_HOME/hooks.toml` (replaced in
+    place, else appended; refuses a file with an inline `hooks = [...]`), running
+    `~/.vibe/hooks/orca-auto-delegation.sh` with `ORCA_DELEGATION_AGENT=mistral-vibe`. Vibe treats any
+    non-JSON stdout as a failed hook, so for that agent the script wraps the brief as
+    `{"hook_specific_output":{"additional_context":…}}` (awk JSON escaping). Verified 2026-12-02 on
+    Vibe 3.1.5: the model quoted a codeword from the wrapped brief. Skill in `~/.vibe/skills`.
+  - **antigravity / opencode:** skill only — their per-prompt hook paths are UNCONFIRMED, so
     they coordinate (foreground wait per the skill) but get no automatic usage brief: agy's
     PreInvocation stdout injection is unverified (skill in `~/.gemini/skills`, one of
-    `AGY_HOME_SKILL_FOLDERS`); vibe has no per-prompt hook at all (skill in `~/.vibe/skills`);
-    opencode's v2 plugin hook is unconfirmed (skill in `~/.config/opencode/skills`).
+    `AGY_HOME_SKILL_FOLDERS`); opencode's v2 plugin hook is unconfirmed (skill in
+    `~/.config/opencode/skills`).
   - The hook itself is agent-generic: `--agent "${ORCA_DELEGATION_AGENT:-claude}"`, and a payload
     with no `session_id` (codex/kiro) keys the brief and worker marker by `ORCA_PANE_KEY` instead.
     `fork.sh` functions: `install_fork_hooks` (claude merge unchanged, codex merge, kiro file),
@@ -393,9 +401,35 @@ key per account in an encrypted vault; using one is per-terminal env pinning, ne
 
 - **2026-12:** Vibe 3.x runs as `vibe-rs` (its Python launcher execs it); `agent-process-recognition.ts` maps that name
   to `mistral-vibe`, so pane detection, readiness and the Background Tasks fallback see it. In the `agent-delegation`
-  skill, Vibe coordinators wait with `--timeout-ms 280000` (Vibe kills foreground commands at 300 s). Vibe 2.21+ also
-  has a hook system (`~/.vibe/hooks.toml`: `pre_agent`, `post_agent`, `pre_tool`, `notification`, …) that Orca does not
-  use yet; wiring it (status rows, usage-limit detection, readiness rule) is the remaining gap.
+  skill, Vibe coordinators wait with `--timeout-ms 280000` (Vibe kills foreground commands at 300 s).
+- **Status hooks (2026-12, Vibe 2.21+; payloads captured from 3.1.5):** `mistral-vibe` is a managed hook agent like
+  Kiro. `vibeHookService` (`src/main/mistral/vibe-hook-service.ts`) writes `~/.orca/agent-hooks/mistral-vibe-hook.sh`
+  (`.cmd` on Windows, run by bare path since Vibe uses Git Bash or PowerShell) and six `[[hooks]]` tables named
+  `orca-status-*` inside `# >>> orca-managed-vibe-hooks` markers of `$VIBE_HOME/hooks.toml`
+  (`vibe-hooks-toml.ts`, built on the shared `managed-toml-ownership.ts`; tables running Orca's script are reclaimed
+  wherever edits moved them; `vibe-hooks-toml.test.ts` guards user bytes). The script is silent (non-JSON stdout is a
+  hook failure in Vibe) and posts to `/hook/mistral-vibe` with curl's 1.5 s cap, since `pre_tool` gates the tool.
+  Events (`providers/mistral-vibe/mistral-vibe-events.ts`): `pre_agent` (`match = "main"`) opens the turn → working;
+  `pre_tool`/`post_tool` → working with tool fields (`post_tool` clears an answered approval); `post_agent`
+  (`match = "main"`, the turn end) → done with `response_text`; `notification` filtered to `approval_requested` /
+  `question_asked` → waiting, `turn_failed` → done with `outcome: failure` (post_agent never fires for a failed
+  turn); `session_end` → done. `session_start` is not used: Vibe fires it lazily at the first prompt. The main agent
+  reports `agent_name: "default"`, yet `match = "main"` selects it. Provider session = `session_id` (its
+  `transcript_path` is a directory).
+- **Readiness (`agent-state-rules/mistral-vibe.json`):** hooks `turn-end` (post_agent/turn_failed settle a turn) plus
+  a live-screen rule from captured 120×36 and 80×24 screens: the empty `>` row under the `── <model> · <policy> ─`
+  rule, with no spinner row (`Initializing…`, `… to interrupt)`) directly above, is rest; anything else (startup,
+  busy turn, draft, trust or permission dialog) holds. Input typed during the ~9 s `Initializing…` is queued by Vibe.
+- **Usage-limit retries:** `mistral-vibe-turn-failure.ts` types the `turn_failed` message (`rate_limit` for Vibe's
+  "Rate limits exceeded…", no-credit and quota wordings, never the run's own `--max-price` budget;
+  `authentication_failed` for "Invalid API key"), and `vibe-turn-failure-fact.ts` turns `rate_limit` into
+  `usageLimitReached` for `terminalRequestError` (one fork branch), so the coordinator retries on another saved Vibe
+  account. SSH hosts get the same tables in the remote `~/.vibe/hooks.toml` (remote `VIBE_HOME` is not read).
+- **Hooks into upstream:** `mistral-vibe` appended to `AGENT_HOOK_TARGETS`, `AGENT_HOOK_SOURCES`,
+  `HOOK_SOURCE_BY_PATHNAME`; one case each in `provider-dispatch.ts`, `provider-event-routing.ts` (new turn, turn
+  end, tool fields) and `agent-session-resume.ts`; one entry per map in `managed-agent-hook-registry.ts` and
+  `remote-managed-hook-installers.ts`; `mistralVibe` in `RAW_BUNDLED_AGENT_STATE_RULE_FILES`; the Vibe branch in
+  `terminal-request-error.ts`. All marked `// Fork (FORK.md §10)`.
 
 ### 11. OpenCode delegation and account pins (upstream's managed data accounts)
 

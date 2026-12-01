@@ -1,0 +1,35 @@
+{
+  "id": "mistral-vibe",
+  "engineVersion": 1,
+  "profile": { "screenSource": "live", "hooks": "turn-end" },
+  "anchors": [],
+  "rules": [
+    {
+      "id": "composer_ready",
+      "why": "Fork (FORK.md §10). Vibe 3.1.5 (vibe-rs) keeps its composer painted at all times: a `── <model> · <approval policy> ─` rule over a `>` row, then blank composer rows, a rule and the cwd/usage footer. A running turn or startup paints a spinner row directly above the rule (`Initializing…` for ~9 s at launch, `Generating… (Ns Esc to interrupt)`, `Running command… (Ns Esc/Ctrl+C to interrupt)`); an empty `>` with no such row is rest. Quiet because the spinner repaints while busy. Its post_agent hook settles finished turns; this covers launch, where session_start fires only at the first prompt.",
+      "priority": 500,
+      "when": {
+        "region": "screen",
+        "rows": [
+          {
+            "none": [
+              { "regex": "to interrupt\\)$" },
+              { "regex": "^\\S{1,2}\\s+(?:Initializing|Generating|Running|Thinking)\\S*…" }
+            ]
+          },
+          { "regex": "^─+ .+ · .+ ─$" },
+          { "regex": "^>$" }
+        ],
+        "endsWithinBottom": 6
+      },
+      "answer": { "state": "idle", "strength": "strong", "requiresQuiet": true }
+    },
+    {
+      "id": "composer_not_ready",
+      "why": "Fork (FORK.md §10). A readable Vibe screen without the empty, idle composer is starting, running a turn, holding a draft, or showing the trust-folder or tool-permission dialog (both replace the composer), so it holds until the composer returns or the wait times out.",
+      "priority": 100,
+      "when": { "region": "screen" },
+      "answer": { "state": "hold" }
+    }
+  ]
+}

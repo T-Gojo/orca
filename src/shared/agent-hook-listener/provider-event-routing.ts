@@ -20,6 +20,7 @@ import { extractGrokToolFields } from './providers/grok/grok-tool-fields'
 import { extractHermesToolFields } from './providers/hermes/hermes-tool-fields'
 import { extractJcodeToolFields } from './providers/jcode/jcode-tool-fields'
 import { extractKiroToolFields } from './providers/kiro/kiro-tool-fields'
+import { extractMistralVibeToolFields } from './providers/mistral-vibe/mistral-vibe-tool-fields'
 
 /** Share provider boundaries with observation stamping; avoid a second event-name list. */
 export function isNewTurnEvent(source: AgentHookSource, eventName: unknown): boolean {
@@ -86,6 +87,9 @@ export function isNewTurnEvent(source: AgentHookSource, eventName: unknown): boo
         eventName === 'userPromptSubmit' ||
         eventName === 'UserPromptSubmit'
       )
+    // Fork (FORK.md §10): pre_agent is scoped to the main agent in hooks.toml.
+    case 'mistral-vibe':
+      return eventName === 'pre_agent'
   }
 }
 
@@ -116,6 +120,9 @@ export function isTurnEndEvent(source: AgentHookSource, eventName: unknown): boo
     case 'cursor':
     case 'kiro':
       return eventName === 'stop'
+    // Fork (FORK.md §10): post_agent is scoped to the main agent in hooks.toml.
+    case 'mistral-vibe':
+      return eventName === 'post_agent'
     case 'grok':
       return isGrokEvent(eventName, 'stop', 'stop_failure', 'stop_cancelled')
     case 'copilot':
@@ -255,5 +262,8 @@ export function extractToolFields(
       return extractJcodeToolFields(eventName, hookPayload)
     case 'kiro':
       return extractKiroToolFields(eventName, hookPayload)
+    // Fork (FORK.md §10)
+    case 'mistral-vibe':
+      return extractMistralVibeToolFields(eventName, hookPayload)
   }
 }

@@ -305,6 +305,49 @@ fs.writeFileSync(file, JSON.stringify({
 }, null, 2) + '\n')
 NODE
   echo "Installed auto-delegation hook in $kiro_dir/hooks/orca-auto-delegation.json"
+  # Mistral Vibe: a pre_agent [[hooks]] table in its marker block of ~/.vibe/hooks.toml, which
+  # Orca's own status hooks share. The script answers Vibe in JSON (additional_context).
+  local vibe_dir="${VIBE_HOME:-$HOME/.vibe}"
+  mkdir -p "$vibe_dir/hooks"
+  hook="$vibe_dir/hooks/orca-auto-delegation.sh"
+  cp "$hook_repo" "$hook"
+  chmod +x "$hook"
+  node - "$vibe_dir/hooks.toml" "$hook" <<'NODE'
+const fs = require('node:fs')
+const [file, hook] = process.argv.slice(2)
+const start = '# >>> orca-auto-delegation (fork.sh) >>>'
+const end = '# <<< orca-auto-delegation (fork.sh) <<<'
+const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+if (/^\s*hooks\s*=/m.test(text.split(/^\s*\[/m)[0])) {
+  console.error(`${file} declares hooks = [...] inline; convert it to [[hooks]] tables first`)
+  process.exit(1)
+}
+const from = text.indexOf(start)
+const to = from >= 0 ? text.indexOf(end, from) : -1
+// Drain stdin on every path so Vibe never sees a broken pipe.
+const command = '[ -n "${ORCA_PANE_KEY-}${ORCA_AGENT_PANE-}" ] || { cat >/dev/null 2>&1; exit 0; }; ' +
+  `if [ -f '${hook}' ] && [ -r '${hook}' ]; then ORCA_DELEGATION_AGENT=mistral-vibe /bin/sh '${hook}'; ` +
+  'else cat >/dev/null 2>&1; fi'
+const block = [
+  start,
+  '[[hooks]]',
+  'name = "orca-auto-delegation"',
+  'type = "pre_agent"',
+  'match = "main"',
+  `command = ${JSON.stringify(command)}`,
+  'timeout = 8',
+  end
+].join('\n')
+// Replace our block in place; otherwise append it, leaving every other byte alone.
+const head = text.replace(/\s+$/, '')
+fs.writeFileSync(
+  file,
+  from >= 0 && to >= 0
+    ? text.slice(0, from) + block + text.slice(to + end.length)
+    : `${head ? `${head}\n\n` : ''}${block}\n`
+)
+NODE
+  echo "Installed auto-delegation hook in $vibe_dir/hooks.toml"
 }
 
 # Fork-only agent skills (fork/skills/<name>/SKILL.md) go to every coordinator CLI's skills dir.

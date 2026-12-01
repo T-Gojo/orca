@@ -231,8 +231,10 @@ export function extractAgentProviderSession(
     // DSH's bridge has no persistence artifact and sends an empty transcript_path; retain its session ID only.
     // Kiro also reports no transcript path; its ID feeds --resume-id.
     // Hermes' managed plugin posts the live session_id on every hook; `hermes --resume` takes it.
+    // Fork (FORK.md §10): Vibe's transcript_path is a session directory; `vibe --resume` takes the ID.
     case 'hermes':
     case 'kiro':
+    case 'mistral-vibe':
     case 'dsh': {
       const id = readSessionId(payload, ['session_id'])
       return id ? { key: 'session_id', id } : null

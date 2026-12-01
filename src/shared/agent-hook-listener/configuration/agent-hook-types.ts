@@ -22,7 +22,9 @@ export const AGENT_HOOK_TARGETS = [
   'zcode',
   'dsh',
   'jcode',
-  'kiro'
+  'kiro',
+  // Fork (FORK.md §10)
+  'mistral-vibe'
 ] as const
 export type AgentHookTarget = (typeof AGENT_HOOK_TARGETS)[number]
 
