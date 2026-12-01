@@ -33,6 +33,7 @@ export class StructuredAgentSessionUsageLimitContinue {
   private timer: ReturnType<typeof setInterval> | undefined
   private stopSettings: (() => void) | undefined
   private running = false
+  private tickAgain = false
   private disposed = false
   private readonly attempts = new Map<string, Attempt>()
   private readonly holds: UsageLimitAccountHolds
@@ -98,9 +99,7 @@ export class StructuredAgentSessionUsageLimitContinue {
   }
 
   /** An opened chat reads its cut from the loaded journal; its hold stays until it is hidden. */
-  forget = (id: string): void => {
-    this.cold.forget(id)
-  }
+  forget = (id: string): void => this.cold.forget(id)
 
   /** Drops what the sweep keeps for chats no longer open. */
   private retainShown(visible: readonly string[]): void {
@@ -109,10 +108,8 @@ export class StructuredAgentSessionUsageLimitContinue {
     const closed = [...this.shown].filter((id) => !shown.has(id))
     this.shown = shown
     closed.forEach((id) => this.told.forEach((listener) => listener(id)))
-    for (const id of this.attempts.keys()) {
-      if (!shown.has(id)) {
-        this.attempts.delete(id)
-      }
+    for (const id of [...this.attempts.keys()].filter((id) => !shown.has(id))) {
+      this.attempts.delete(id)
     }
     this.cold.retain(shown)
     this.holds.retain(shown)
@@ -182,19 +179,19 @@ export class StructuredAgentSessionUsageLimitContinue {
 
   cancel = (input: { sessionId: string; turnItemId: string; resetsAt: number }): Promise<void> =>
     this.deps.serialize(input.sessionId, async () => {
-      const cut = await this.cold.read(input.sessionId, true)
-      if (!cut || identity(cut) !== identity(input)) {
+      const { sessionId, turnItemId, resetsAt } = input
+      const cancelled = { turnItemId, resetsAt }
+      const cut = await this.cold.read(sessionId, true)
+      if (!cut || identity(cut) !== identity(cancelled)) {
         return
       }
-      await this.deps.host.store.cancelUsageLimitContinue(input.sessionId, {
-        turnItemId: input.turnItemId,
-        resetsAt: input.resetsAt
-      })
-      this.deps.publish(input.sessionId)
+      await this.deps.host.store.cancelUsageLimitContinue(sessionId, cancelled)
+      this.deps.publish(sessionId)
     })
 
   async tick(): Promise<void> {
     if (this.running || this.disposed) {
+      this.tickAgain ||= !this.disposed
       return
     }
     // Off, nothing is sent, but an account switch still moves when Continue applies.
@@ -202,8 +199,6 @@ export class StructuredAgentSessionUsageLimitContinue {
     try {
       const visible = openUsageLimitChats(this.deps.host.store)
       this.retainShown(visible)
-      // Visibility and workspace sleep can change without a journal or settings commit.
-      await this.publishScheduled()
       await this.cold.readUnread(visible)
       this.holds.beginPass()
       const due: { id: string; cut: Cut; at: number }[] = []
@@ -244,6 +239,8 @@ export class StructuredAgentSessionUsageLimitContinue {
           due.push({ id, cut, at: attempt?.at ?? 0 })
         }
       }
+      // Publish after attribution so account or auth-method moves update loaded chats in the same tick.
+      await this.publishScheduled()
       due.sort((a, b) => a.at - b.at || a.cut.resetsAt - b.cut.resetsAt)
       // One at a time, since a cold send can start an agent process; the rest stay due for later
       // passes, so a reset that frees many chats does not start their agents all at once.
@@ -257,6 +254,10 @@ export class StructuredAgentSessionUsageLimitContinue {
       })
     } finally {
       this.running = false
+      if (this.tickAgain && !this.disposed) {
+        this.tickAgain = false
+        void this.tick()
+      }
     }
   }
 

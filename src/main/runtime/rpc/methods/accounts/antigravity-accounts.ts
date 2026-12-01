@@ -31,6 +31,7 @@ import {
   antigravityHostCatalogFingerprints,
   readyAntigravityHostAcpVersion
 } from '../../../../antigravity/antigravity-host-acp'
+import { antigravityChatSignIn } from '../../../../antigravity/antigravity-chat-account'
 // Fork: Bridge Hub import method (FORK.md section 2).
 import { ANTIGRAVITY_IMPORT_BRIDGE_HUB_METHOD } from './antigravity-import-bridge-hub-method'
 import {
@@ -143,8 +144,9 @@ const agySignInHost = (runtime: OrcaRuntimeService): AntigravityChatSignInHost =
     }
     return { command: input.command, env }
   },
+  // Before the signed-in publish, so surfaces that re-read on it see the new login.
+  beforeSignedIn: () => forgetAgyLogin(runtime),
   signedIn: (intent) => {
-    forgetAgyLogin(runtime)
     if (intent === 'changeAccount') {
       void saveCurrentAgyLogin()
     }
@@ -306,6 +308,8 @@ export const ANTIGRAVITY_ACCOUNT_METHODS = [
     handler: async ({ apiKey }, ctx) => {
       await storeAntigravityChatApiKey(apiKey)
       onAntigravityChatApiKeyChanged()
+      agentModelCatalogStore.clearAgentUnavailable('antigravity', 'notSignedIn')
+      antigravityChatSignIn.set({ ...antigravityChatSignIn.get().value })
       await restartLiveChats()
       return apiKeyStatus(ctx.runtime)
     }
@@ -317,6 +321,8 @@ export const ANTIGRAVITY_ACCOUNT_METHODS = [
     handler: async (_, ctx) => {
       await clearAntigravityChatApiKey()
       onAntigravityChatApiKeyChanged()
+      agentModelCatalogStore.clearAgentUnavailable('antigravity', 'notSignedIn')
+      antigravityChatSignIn.set({ ...antigravityChatSignIn.get().value })
       await restartLiveChats()
       return apiKeyStatus(ctx.runtime)
     }
