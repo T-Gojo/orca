@@ -53,11 +53,15 @@ export async function switchAntigravityAccountForLaunch(
   accountId: string | null
 ): Promise<boolean> {
   const account = accounts.find((entry) => entry.id === accountId)
-  if (!account || !accountId || account.selected) {
+  if (!account || !accountId) {
     return true
   }
   try {
+    // Fork: select even a row shown as current; the list may be stale and Select is a no-op when it isn't.
     await callAntigravityAccounts(LOCAL_OWNER, HOST_TARGET, 'Select', accountId)
+    if (account.selected) {
+      return true
+    }
     toast(
       translate(
         'auto.lib.antigravityLaunchAccounts.switched',

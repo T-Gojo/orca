@@ -15,7 +15,8 @@ type BackendCollector = (request: AccountUsageCollectRequest) => Promise<Account
 
 const FIRST_COLLECTION_DELAY_MS = 30_000
 const MIN_COLLECTION_GAP_MS = 10 * 60_000
-const SWITCH_COLLECTION_TIMEOUT_MS = 8_000
+// Fork: the collection keeps running after this; waiting longer only made account switches time out.
+const SWITCH_COLLECTION_TIMEOUT_MS = 2_500
 
 let ledger: AccountUsageLedger | null = null
 let collector: BackendCollector | null = null

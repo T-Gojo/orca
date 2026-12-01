@@ -98,6 +98,10 @@ function agentForNormalizedProcess(normalized: string): TerminalAgent | undefine
   if (normalized.startsWith('muse-bin-')) {
     return PROCESS_TO_AGENT.get('muse')
   }
+  // Fork: Mistral Vibe 3.x's Python launcher execs its native `vibe-rs` binary (FORK.md §10).
+  if (normalized === 'vibe-rs') {
+    return PROCESS_TO_AGENT.get('vibe')
+  }
   return undefined
 }
 
@@ -195,6 +199,7 @@ export function isExpectedAgentProcess(
     (['qoder', 'qodercli'].includes(normalizedExpected) &&
       /^(?:qoder|qodercli(?:-\d.*)?)$/.test(normalizedProcess)) ||
     (normalizedExpected === 'muse' && normalizedProcess.startsWith('muse-bin-')) ||
+    (normalizedExpected === 'vibe' && normalizedProcess === 'vibe-rs') ||
     (normalizedExpected === 'jcode' && agentForNormalizedProcess(normalizedProcess) === 'jcode')
   )
 }

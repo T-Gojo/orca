@@ -78,6 +78,10 @@ of that login for each account and swaps it in to switch accounts.
   return immediately in `native-account-launch.ts` (`native-account-launch.test.ts`) instead of throwing
   "This agy launch uses a different credential authority from the selected Antigravity account."
 
+- **Switch reliability (2026-12):** `selectAccount` retries once when a running agy refreshes its token mid-switch
+  ("changed during selection"); the launch picker always calls Select (a stale "current" row no longer skips the switch);
+  the pre-switch usage collection waits at most 2.5 s (it keeps running after); the renderer's Select timeout is 45 s.
+
 ### 3. Account choice when launching agents
 
 - **New-tab "+" menu (new picker):** the agent setup panel has an **Account** row, rendered by the launch footer.
@@ -313,6 +317,10 @@ result. It builds on upstream's `orca orchestration` (workers, `worker_done`, `s
   existing worker, `check`, `ask` and `send` still work, so workers can read and message siblings. Opt out with
   `ORCA_ALLOW_NESTED_WORKERS=1`. The `agent-delegation` skill says so up front.
 
+- **Imminent-limit handoff (2026-12):** at ≥95% used, or when the coordinator's pace runs out within 20 minutes, the
+  usage brief (`delegation-advice.ts`) tells it to hand the whole remaining task to the best strong worker with a full
+  handoff spec, instead of only delegating briefable pieces.
+
 ### 10. Multiple accounts for Mistral Vibe
 
 Mistral Vibe keeps one API key at a time, read from env, `~/.vibe/.env` or the macOS keychain. Orca saves a
@@ -381,6 +389,12 @@ key per account in an encrypted vault; using one is per-terminal env pinning, ne
   `applyMistralTerminalAccountPin` injects `MISTRAL_API_KEY=<saved key>` and strips the hint; WSL drops it,
   an unresolvable id refuses like Claude's pin. Accounts pane + search hooks: `AccountsPane.tsx` (+1 import,
   +1 render after Kiro) and `settings-navigation-capability-sections.ts` (+1 search-entries merge).
+
+- **2026-12:** Vibe 3.x runs as `vibe-rs` (its Python launcher execs it); `agent-process-recognition.ts` maps that name
+  to `mistral-vibe`, so pane detection, readiness and the Background Tasks fallback see it. In the `agent-delegation`
+  skill, Vibe coordinators wait with `--timeout-ms 280000` (Vibe kills foreground commands at 300 s). Vibe 2.21+ also
+  has a hook system (`~/.vibe/hooks.toml`: `pre_agent`, `post_agent`, `pre_tool`, `notification`, …) that Orca does not
+  use yet; wiring it (status rows, usage-limit detection, readiness rule) is the remaining gap.
 
 ### 11. OpenCode delegation and account pins (upstream's managed data accounts)
 

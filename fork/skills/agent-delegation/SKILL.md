@@ -110,6 +110,10 @@ The same kit installs for all of them. No background-command notification: the w
 --timeout-ms 3600000` once per turn — run it, act on everything it returns, rerun until it returns
 nothing, then answer the user and keep working in the same turn.
 
+Mistral Vibe kills any foreground shell command after 300 seconds, so in Vibe use
+`--timeout-ms 280000` and simply rerun the same check each time it returns empty, until the workers
+report.
+
 ## 4. Verify, then retry or report
 
 When a worker reports `worker_done`:

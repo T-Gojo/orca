@@ -107,36 +107,44 @@ export class AntigravityAccountService {
 
   /** `switched` runs once agy holds another login than before and the switch is saved. */
   selectAccount(id: string, switched?: () => void): Promise<AntigravityAccountState> {
-    return this.serialize(async () => {
-      const { vault, current } = await this.reconcile(id)
-      const selected = vault.accounts.find((account) => account.id === id)
-      if (!selected) {
-        throw new Error('Antigravity account was not found.')
-      }
-      const switching = !current || !this.matches(selected, current)
-      if (switching) {
-        await this.backend.write(selected.credentials, current?.contents ?? null)
-      }
-      const readback = await this.backend.read()
-      if (!readback || !this.matches(selected, readback)) {
-        throw new Error(
-          'Antigravity account switching could not be verified; refresh before retrying.'
-        )
-      }
-      const latest = await this.store.read()
-      if (
-        !latest.accounts.some((account) => account.id === id && this.matches(account, readback))
-      ) {
-        throw new Error('Antigravity snapshots changed during selection; refresh before retrying.')
-      }
-      latest.selectedAccountId = id
-      this.updateSnapshot(latest, readback)
-      await this.store.write(latest)
-      if (switching) {
-        switched?.()
-      }
-      return this.state({ vault: latest, current: readback })
-    })
+    // Fork: a running agy refreshing its token mid-switch loses the compare-and-write; retry once.
+    return this.serialize(() =>
+      this.selectOnce(id, switched).catch((error: unknown) => {
+        if (error instanceof Error && /changed during selection/.test(error.message)) {
+          return this.selectOnce(id, switched)
+        }
+        throw error
+      })
+    )
+  }
+
+  private async selectOnce(id: string, switched?: () => void): Promise<AntigravityAccountState> {
+    const { vault, current } = await this.reconcile(id)
+    const selected = vault.accounts.find((account) => account.id === id)
+    if (!selected) {
+      throw new Error('Antigravity account was not found.')
+    }
+    const switching = !current || !this.matches(selected, current)
+    if (switching) {
+      await this.backend.write(selected.credentials, current?.contents ?? null)
+    }
+    const readback = await this.backend.read()
+    if (!readback || !this.matches(selected, readback)) {
+      throw new Error(
+        'Antigravity account switching could not be verified; refresh before retrying.'
+      )
+    }
+    const latest = await this.store.read()
+    if (!latest.accounts.some((account) => account.id === id && this.matches(account, readback))) {
+      throw new Error('Antigravity snapshots changed during selection; refresh before retrying.')
+    }
+    latest.selectedAccountId = id
+    this.updateSnapshot(latest, readback)
+    await this.store.write(latest)
+    if (switching) {
+      switched?.()
+    }
+    return this.state({ vault: latest, current: readback })
   }
 
   removeAccount(id: string): Promise<AntigravityAccountState> {

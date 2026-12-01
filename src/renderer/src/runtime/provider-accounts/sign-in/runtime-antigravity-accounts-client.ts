@@ -45,7 +45,8 @@ export async function callAntigravityAccounts(
     owner,
     `accounts.antigravity${action}`,
     action === 'List' || action === 'AddCurrent' ? target : { target, accountId },
-    { timeoutMs: 20_000 }
+    // Fork: Select can make several keychain reads and an identity lookup; 20s cut off real switches.
+    { timeoutMs: action === 'Select' ? 45_000 : 20_000 }
   )
 }
 

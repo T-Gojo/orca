@@ -40,22 +40,30 @@ function accountName(entry: Pick<DelegationAccountUsage, 'label' | 'accountId'>)
   return entry.label ?? (entry.accountId ? entry.accountId.slice(0, 8) : 'system')
 }
 
+const CRITICAL_USED_PERCENT = 95
+const CRITICAL_RUNWAY_MS = 20 * 60_000
+
 function selfLine(self: DelegationAccountUsage | undefined, now: number, threshold: number) {
   if (!self) {
-    return { line: 'You: your own usage is not known yet.', pressed: false }
+    return { line: 'You: your own usage is not known yet.', pressed: false, critical: false }
   }
   const pace = accountPace(self, now)
   const runsOut = pace?.exhaustsAt
     ? `; at your pace the ${SHORT_WINDOW[pace.exhaustingWindow ?? 'session']} limit hits in ~${formatDuration(pace.exhaustsAt - now)}, before it resets`
     : ''
   const pressed = Boolean(pace?.exhaustsAt) || (self.usedPercent ?? 0) >= threshold
+  // About to be cut off mid-task: the whole remainder must move, not just briefable pieces.
+  const critical =
+    (self.usedPercent ?? 0) >= CRITICAL_USED_PERCENT ||
+    (typeof pace?.exhaustsAt === 'number' && pace.exhaustsAt - now <= CRITICAL_RUNWAY_MS)
   const spare =
     !pressed && pace && pace.expiring >= 10
       ? `; ~${Math.round(pace.expiring)}% of yours resets unused, so work yourself too, alongside workers`
       : ''
   return {
     line: `You (${self.agent}, ${accountName(self)}): ${windowsText(self, now)}${runsOut}${spare}`,
-    pressed
+    pressed,
+    critical
   }
 }
 
@@ -126,7 +134,7 @@ export function buildDelegationAdvice(
       : usage.find((entry) => entry.agent === self.agent && entry.accountId === self.accountId)
   const ownKey = mine ? delegationAccountKey(mine) : null
   const workers = usage.filter((entry) => delegationAccountKey(entry) !== ownKey)
-  const { line, pressed } = selfLine(mine, now, ownUsedPercent)
+  const { line, pressed, critical } = selfLine(mine, now, ownUsedPercent)
   const best = (tier: 'light' | 'strong') => {
     const result = routeDelegation(preferences, workers, { tier, now })
     return result.status === 'routed' ? result.route : undefined
@@ -140,9 +148,11 @@ export function buildDelegationAdvice(
     `Best: light → ${pick(light)} · strong → ${pick(strong)}`,
     !light && !strong
       ? 'No worker has quota: do the work yourself.'
-      : pressed
-        ? 'You are short on quota: delegate all briefable work; keep planning, the delicate core and verification.'
-        : 'Judge per task (agent-delegation skill): delegate briefable work by tier, spending quota that resets unused before yours; keep quick, conversation-bound or tight-debug work, and take over after two failed attempts. Do not ask the user.'
+      : critical
+        ? `You are about to hit your limit: hand off the whole remaining task now. Write a handoff spec (goal, what is done, files touched, exact next steps, how to verify) and start it on ${pick(strong ?? light)}; after that only answer the user and verify.`
+        : pressed
+          ? 'You are short on quota: delegate all briefable work; keep planning, the delicate core and verification.'
+          : 'Judge per task (agent-delegation skill): delegate briefable work by tier, spending quota that resets unused before yours; keep quick, conversation-bound or tight-debug work, and take over after two failed attempts. Do not ask the user.'
   ]
   const advice = lines.join('\n')
   return { advice, key: briefKey(advice) }
