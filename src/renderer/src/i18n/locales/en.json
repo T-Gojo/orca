@@ -31509,7 +31509,6 @@
       "statusDone": "Done",
       "elapsed": "Elapsed {{duration}}",
       "etaCountdown": "~{{duration}} left (est.)",
-      "etaOverrun": "Still running (est.)",
       "etaOverrunNoEstimate": "Longer than usual · no estimate",
       "runningIn": "in {{folder}}",
       "followLog": "Open live output in a terminal tab",

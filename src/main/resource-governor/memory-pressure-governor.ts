@@ -21,7 +21,9 @@ type GovernorRuntime = Parameters<typeof releaseHeldBotMail>[0] & {
   }
 }
 
-const SAMPLE_INTERVAL_MS = 30_000
+// Close watch while memory is tight or bots wait to resume; calm samples back off to 2 minutes.
+const ACTIVE_SAMPLE_MS = 30_000
+const MAX_IDLE_SAMPLE_MS = 120_000
 // Two elevated samples (~1 min) before pausing; ten normal samples (~5 min) before resuming.
 const PAUSE_AFTER_ELEVATED_SAMPLES = 2
 const RESUME_AFTER_NORMAL_SAMPLES = 10
@@ -101,11 +103,16 @@ export function startMemoryPressureGovernor(runtime: GovernorRuntime): () => voi
     await persist()
   }
 
+  let delayMs = ACTIVE_SAMPLE_MS
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let stopped = false
+
   const tick = async (): Promise<void> => {
     if (busy) {
       return
     }
     busy = true
+    let watching = true
     try {
       await ready
       const currentLevel = await sampleMemoryPressure()
@@ -120,13 +127,27 @@ export function startMemoryPressureGovernor(runtime: GovernorRuntime): () => voi
       } else if (normalStreak >= RESUME_AFTER_NORMAL_SAMPLES && autoPaused.size > 0) {
         await resumeBots()
       }
+      watching = currentLevel !== 'normal' || autoPaused.size > 0
     } finally {
       busy = false
     }
+    delayMs = watching ? ACTIVE_SAMPLE_MS : Math.min(delayMs * 2, MAX_IDLE_SAMPLE_MS)
+    schedule()
   }
 
-  const timer = setInterval(() => void tick(), SAMPLE_INTERVAL_MS)
-  timer.unref?.()
+  const schedule = (): void => {
+    if (stopped) {
+      return
+    }
+    timer = setTimeout(() => void tick(), delayMs)
+    timer.unref?.()
+  }
+
   void tick()
-  return () => clearInterval(timer)
+  return () => {
+    stopped = true
+    if (timer) {
+      clearTimeout(timer)
+    }
+  }
 }
