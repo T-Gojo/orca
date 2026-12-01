@@ -27,8 +27,19 @@ export function useAntigravityLaunchAccounts(enabled: boolean): AgentLaunchAccou
           setState(next)
         }
       },
-      () => {
+      (error: unknown) => {
         // No saved accounts or no agy here: the row keeps its one-click launch.
+        // Fork: but a failing read (e.g. agy's keyring-unavailable marker) must not hide the picker silently.
+        const message = error instanceof Error ? error.message : String(error)
+        if (!cancelled && /keyring|keychain|credential/i.test(message)) {
+          toast.error(
+            translate(
+              'auto.lib.antigravityLaunchAccounts.listFailed',
+              'Could not read Antigravity accounts'
+            ),
+            { description: message }
+          )
+        }
       }
     )
     return () => {

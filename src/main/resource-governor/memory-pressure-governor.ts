@@ -35,17 +35,44 @@ async function readLinuxAvailableRatio(): Promise<number | null> {
   return total && available ? Number(available) / Number(total) : null
 }
 
+async function readSysctl(name: string): Promise<string | null> {
+  const result = await runProcess({
+    program: '/usr/sbin/sysctl',
+    args: ['-n', name],
+    timeoutMs: 2_000,
+    maxOutputBytes: 256
+  }).catch(() => null)
+  return result?.code === 0 ? result.stdout.trim() : null
+}
+
+const SWAP_GROWTH_MB = 128
+const SWAP_FULL_RATIO = 0.92
+let lastSwapUsedMb: number | null = null
+
+/** `vm.swapusage` reads "total = 12288.00M  used = 10746.12M  free = …"; old swap alone is not pressure. */
+export function isSwapping(swapUsage: string | null): boolean {
+  const total = Number.parseFloat(/total = ([\d.]+)M/.exec(swapUsage ?? '')?.[1] ?? '')
+  const used = Number.parseFloat(/used = ([\d.]+)M/.exec(swapUsage ?? '')?.[1] ?? '')
+  if (!Number.isFinite(total) || !Number.isFinite(used) || total <= 0) {
+    return false
+  }
+  const grew = lastSwapUsedMb !== null && used - lastSwapUsedMb >= SWAP_GROWTH_MB
+  lastSwapUsedMb = used
+  return grew || used / total >= SWAP_FULL_RATIO
+}
+
 export async function sampleMemoryPressure(): Promise<MemoryPressureLevel> {
   if (process.platform === 'darwin') {
     // Why the kernel level: macOS keeps "free" memory near zero by design, so ratios misread it.
-    const result = await runProcess({
-      program: '/usr/sbin/sysctl',
-      args: ['-n', 'kern.memorystatus_vm_pressure_level'],
-      timeoutMs: 2_000,
-      maxOutputBytes: 64
-    }).catch(() => null)
-    const level = Number.parseInt(result?.stdout.trim() ?? '', 10)
-    return level >= 4 ? 'critical' : level === 2 ? 'elevated' : 'normal'
+    const level = Number.parseInt(
+      (await readSysctl('kern.memorystatus_vm_pressure_level')) ?? '',
+      10
+    )
+    if (level >= 4) {
+      return 'critical'
+    }
+    // The kernel often stays "normal" on a 16 GB Mac while it swaps hard; actively growing swap is the real signal.
+    return level === 2 || isSwapping(await readSysctl('vm.swapusage')) ? 'elevated' : 'normal'
   }
   const ratio =
     process.platform === 'linux' ? await readLinuxAvailableRatio() : freemem() / totalmem()

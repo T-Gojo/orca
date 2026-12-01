@@ -27,7 +27,7 @@ let cachedPsAt = 0
 let cachedPsRows: PsProcessRow[] = []
 
 const IGNORED_CHILD_RE =
-  /\b(orca-hook|mcp-server|mcp[-_]|serena|context7|rikugan|chrome-devtools|threejs-devtools|mobilebuildmcp|open-pencil|kiln|dusk-mcp|gflow-dusk|elevenlabs-dusk|flowmusic-dusk|ps\s+-axo|rg\s+--files)\b/i
+  /\b(orca-hook|mcp-server|mcp[-_]|serena|context7|rikugan|chrome-devtools|threejs-devtools|mobilebuildmcp|open-pencil|kiln|dusk-mcp|gflow-dusk|elevenlabs-dusk|flowmusic-dusk|ps\s+-axo|rg\s+--files|modelcontextprotocol|mcp|language-server|lsp|tsserver|pyright|gopls|rust-analyzer)\b/i
 const SHELL_WRAPPER_RE =
   /^(?:\/usr\/bin\/login\b|(?:\/bin\/|\/usr\/bin\/|\/opt\/homebrew\/bin\/)?(?:zsh|bash|sh|fish|dash)\b(?:\s+-[a-zA-Z]+)*\s*$)/i
 const AGENT_SELF_RE = /\b(?:claude|codex|kiro-cli|kiro|agy|antigravity|vibe|opencode)\b/i
@@ -202,11 +202,23 @@ export async function collectSessionBackgroundShells(options?: {
   })
 
   const cwdByPane = new Map<string, string | null>()
-  if (options?.paneKey && !targetContexts.some((ctx) => ctx.paneKey === options.paneKey)) {
+  const focused = options?.paneKey
+    ? targetContexts.findIndex((ctx) => ctx.paneKey === options.paneKey)
+    : -1
+  // Missing or pid-less (canonical-only rows carry no pid): read the pane's own PTY root instead.
+  if (options?.paneKey && (focused < 0 || targetContexts[focused]?.agentPid === null)) {
     const fallback = await readPtyFallbackContext(options.paneKey, options.worktreeId ?? null)
     if (fallback) {
-      targetContexts.push(fallback.context)
-      cwdByPane.set(fallback.context.paneKey, fallback.cwd)
+      const existing = focused >= 0 ? targetContexts[focused] : undefined
+      const merged = existing
+        ? { ...existing, agentPid: fallback.context.agentPid }
+        : fallback.context
+      targetContexts.splice(
+        focused >= 0 ? focused : targetContexts.length,
+        focused >= 0 ? 1 : 0,
+        merged
+      )
+      cwdByPane.set(merged.paneKey, fallback.cwd)
     }
   }
 

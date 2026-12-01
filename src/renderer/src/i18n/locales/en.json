@@ -3131,6 +3131,7 @@
       "antigravityLaunchAccounts": {
         "switched": "Antigravity switched to {{value0}}",
         "switchedAll": "Antigravity keeps one login, so other Antigravity terminals use this account from their next request.",
+        "listFailed": "Could not read Antigravity accounts",
         "switchFailed": "Could not switch Antigravity account"
       },
       "tabAgentAccountSwitch": {

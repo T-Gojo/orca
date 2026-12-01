@@ -80,7 +80,8 @@ of that login for each account and swaps it in to switch accounts.
 
 - **Switch reliability (2026-12):** `selectAccount` retries once when a running agy refreshes its token mid-switch
   ("changed during selection"); the launch picker always calls Select (a stale "current" row no longer skips the switch);
-  the pre-switch usage collection waits at most 2.5 s (it keeps running after); the renderer's Select timeout is 45 s.
+  the pre-switch usage collection waits at most 2.5 s (it keeps running after); the renderer's Select timeout is 45 s; a keyring/credential error reading the account list now shows a toast instead
+  of the picker silently disappearing.
 
 ### 3. Account choice when launching agents
 
@@ -314,8 +315,8 @@ result. It builds on upstream's `orca orchestration` (workers, `worker_done`, `s
 - **No nested fan-out (2026-12):** a worker started by an orchestrator may not start more workers.
   `assertWorkerMayNotStartWorkers` (`src/main/runtime/rpc/methods/orchestration/worker/start/admission/worker-nesting-guard.ts`,
   hooked into `worker-start-method.ts`) refuses `worker-start` when the caller is itself a worker dispatch; follow-ups to an
-  existing worker, `check`, `ask` and `send` still work, so workers can read and message siblings. Opt out with
-  `ORCA_ALLOW_NESTED_WORKERS=1`. The `agent-delegation` skill says so up front.
+  existing worker, `check`, `ask` and `send` still work, so workers can read and message siblings. Opt out by starting
+  Orca itself with `ORCA_ALLOW_NESTED_WORKERS=1` (read from Orca's process env, not the worker's shell). The `agent-delegation` skill says so up front.
 
 - **Imminent-limit handoff (2026-12):** at ≥95% used, or when the coordinator's pace runs out within 20 minutes, the
   usage brief (`delegation-advice.ts`) tells it to hand the whole remaining task to the best strong worker with a full
@@ -501,7 +502,7 @@ Adds a **Background Tasks** right-sidebar panel (`'background-tasks'`) scoped by
   (`rightSidebar.backgroundTasks.*`).
 
 - **2026-12 fixes (session panel accuracy):**
-  - **Hook-less agents (Vibe, Kiro, OpenCode):** when the focused pane has no hook shell context, `readPtyFallbackContext` in `session-background-shells.ts` reads the pane's PTY root via `getPtyIdForPaneKey` + `listProcesses({ targetOwnerOnly })` and lists its descendant jobs, so "Waiting for 1 background task" in Vibe now shows up.
+  - **Hook-less agents (Vibe, Kiro, OpenCode):** when the focused pane has no hook shell context (or only a pid-less canonical row), `readPtyFallbackContext` in `session-background-shells.ts` reads the pane's PTY root via `getPtyIdForPaneKey` + `listProcesses({ targetOwnerOnly })` and lists its descendant jobs, so "Waiting for 1 background task" in Vibe now shows up.
   - **Killed shells:** Claude ends a stopped shell's `.output` with `[killed]`; it now settles as failed with `Stopped` (exit 137) instead of staying "Running" forever.
   - **Folder + stable order:** each shell record carries `cwd` (leading `cd <dir>` or the pane cwd) shown as "in …/repo"; rows sort by state, then start time (not `updatedAt`, which reshuffled every poll).
   - **Live output on click:** shells with a log (`outputPath`) open a plain terminal tab running `tail -n 200 -F` (`Get-Content -Wait` on Windows) via `background-task-log-terminal.ts`; others reveal the owning pane. No extra panel UI.
@@ -582,7 +583,8 @@ under an explicit host filter. With a single host nothing changes.
 ### 18. Memory-pressure governor (bots pause, idle chats stop sooner)
 
 Every 30 s the main process samples memory pressure (`kern.memorystatus_vm_pressure_level` on macOS, `MemAvailable` on
-Linux, free-memory ratio on Windows). While it is elevated or critical:
+Linux, free-memory ratio on Windows). On macOS, swap growing ≥128 MB between samples or ≥92% full also counts as
+elevated, since the kernel level often stays "normal" while a 16 GB Mac swaps hard. While it is elevated or critical:
 
 - the native-chat idle-stop window shrinks to 5 min (elevated) / 2 min (critical), so idle chat agent processes exit sooner
   (even with "Never"); working chats are untouched;
