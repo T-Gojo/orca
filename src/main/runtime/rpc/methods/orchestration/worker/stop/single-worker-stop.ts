@@ -18,6 +18,8 @@ import { refuseFederatedStopWhileKeptOpen } from '../worker-keep-open'
 import { archiveWorkerOutputBeforeStop } from './worker-stop-archive'
 import { resolveStructuredWorkerForDispatch } from '../../structured-workers/orchestration-structured-worker-lifecycle'
 import { isStructuredWorkerHandle } from '../../../../../../../shared/orchestration/workers/structured-worker-handle'
+// Fork: headless Antigravity stop handling (FORK.md §17).
+import { stopHeadlessAntigravityWorker } from '../start/antigravity-headless-worker-lifecycle'
 
 export type StopMutation = RpcContext['orchestrationMutation']
 
@@ -155,6 +157,10 @@ export async function stopSingleWorker(
       db.markWorkerStopUnknown(dispatchId, 'The Dispatch has no recorded agent terminal.'),
       'unknown'
     )
+  }
+  const headlessStopped = stopHeadlessAntigravityWorker(runtime, db, dispatchId, handle)
+  if (headlessStopped) {
+    return headlessStopped
   }
   if (awaitingAgent) {
     return stopAwaitingWorker(runtime, db, dispatchId, handle)

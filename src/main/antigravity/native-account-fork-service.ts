@@ -1,13 +1,46 @@
 import { randomUUID } from 'node:crypto'
 import type { AntigravityAccountState } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
-import { AntigravityAccountService } from './native-account-service'
+import type { AntigravityUsageReadStart } from '../rate-limits/providers/antigravity/antigravity-account-usage'
+import {
+  AntigravityAccountService,
+  type AntigravityCredentialBackend
+} from './native-account-service'
+import type { AntigravityAccountStore } from './native-account-store'
 import { parseAntigravityNativeCredential } from './native-credential-codec'
+import type { RateLimitRuntimeTarget } from '../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { fetchGoogleIdentity } from './google-userinfo-identity'
 
 /**
  * Fork: the account behaviour this fork adds to upstream's service, kept in its own class so the
- * upstream file stays as it is (see FORK.md, sections 2 and 4).
+ * upstream file stays as it is (see FORK.md, sections 2, 4 and 17).
  */
 export class ForkAntigravityAccountService extends AntigravityAccountService {
+  constructor(
+    store: AntigravityAccountStore,
+    backend: AntigravityCredentialBackend,
+    now?: () => number,
+    lookupIdentity?: typeof fetchGoogleIdentity,
+    target?: RateLimitRuntimeTarget,
+    private readonly headlessMode: () => boolean = () => false
+  ) {
+    super(store, backend, now, lookupIdentity, target)
+  }
+
+  /** In headless mode, never read agy's native OAuth token or invoke Google userinfo (FORK.md §17). */
+  protected override async reconcile(selectedId?: string) {
+    if (this.headlessMode()) {
+      const vault = await this.store.read()
+      return { vault, current: null }
+    }
+    return super.reconcile(selectedId)
+  }
+
+  override beginUsageRead(): Promise<AntigravityUsageReadStart | null> {
+    if (this.headlessMode()) {
+      return Promise.resolve(null)
+    }
+    return super.beginUsageRead()
+  }
   /** Saves logins Bridge Hub kept for agy; accounts already saved (refresh token or email) stay. */
   importLogins(
     logins: readonly { email: string | null; contents: string }[]
@@ -89,6 +122,9 @@ export class ForkAntigravityAccountService extends AntigravityAccountService {
    * instead of refusing. An unsaved login just clears the selection.
    */
   override prepareForLaunch(): Promise<void> {
+    if (this.headlessMode()) {
+      return Promise.resolve()
+    }
     return this.serialize(async () => {
       let reconciled: Awaited<ReturnType<ForkAntigravityAccountService['reconcile']>>
       try {

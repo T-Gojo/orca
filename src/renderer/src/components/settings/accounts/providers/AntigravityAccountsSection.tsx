@@ -34,6 +34,8 @@ import {
 } from './AntigravityAgyAccountRows'
 // Fork: the Import from Bridge Hub row (FORK.md section 2).
 import { AntigravityBridgeHubImportRow } from './AntigravityBridgeHubImportRow'
+// Fork: Antigravity headless-only mode controls (FORK.md section 17).
+import { AntigravityHeadlessModeRows } from './AntigravityHeadlessModeRows'
 
 function usageMatchesTarget(provenance: string, target: AntigravityAccountTarget): boolean {
   if (target.runtime === 'host' || target.wslDistro) {
@@ -274,6 +276,7 @@ export function AntigravityAccountsSection({
         {chats && chatRuntime.kind === 'active' ? (
           <AntigravityChatAuthRows owner={owner} onSaved={reread} />
         ) : null}
+        {chats ? <AntigravityHeadlessModeRows owner={owner} state={state} /> : null}
         <AntigravityAgyAccountRows
           state={state}
           usage={usage}

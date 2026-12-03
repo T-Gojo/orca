@@ -20,6 +20,7 @@ import {
   routeDelegationTask
 } from '../../../../delegation/delegation-service'
 import { buildDelegationAdvice } from '../../../../delegation/delegation-advice'
+import { getAntigravityHeadlessConfig } from '../../../../antigravity/antigravity-headless-mode'
 import { queryBackgroundTasksSnapshot } from '../../../../delegation/background-tasks-query'
 import { readAccountUsageWindowsSnapshot } from '../../../../usage/account-usage-windows-bridge'
 import { controlEcosystem, readEcosystemStatus } from '../../../../ecosystem/ecosystem-service'
@@ -58,10 +59,16 @@ export const DELEGATION_METHODS = [
       ])
       refreshDelegationUsageSoon(runtime, usage)
       const self = params?.selfAccount
-      return buildDelegationAdvice(preferences, usage, {
-        agent: params?.agent ?? 'claude',
-        ...(self ? { accountId: self === 'system' ? null : self } : {})
-      })
+      return buildDelegationAdvice(
+        preferences,
+        usage,
+        {
+          agent: params?.agent ?? 'claude',
+          ...(self ? { accountId: self === 'system' ? null : self } : {})
+        },
+        undefined,
+        getAntigravityHeadlessConfig()
+      )
     }
   }),
   defineMethod({

@@ -4,6 +4,11 @@ import { getAntigravityAccountService } from '../antigravity/native-account-host
 import { getKiroAccountService } from '../kiro/kiro-account-host'
 import { getMistralAccountService } from '../mistral/mistral-account-host' // Fork: (FORK.md §10).
 import { probeAntigravityAccountUsage } from './antigravity-account-usage-probe'
+// Fork: Antigravity headless mode restricts quota probes to the single pinned account (FORK.md §17).
+import {
+  filterAntigravityAccountsForUsage,
+  isAntigravityAccountProbeAllowed
+} from './antigravity-headless-usage-probe'
 import { probeKiroAccountUsage } from './kiro-account-usage-probe'
 import { probeMistralAccountUsage } from './mistral-account-usage-probe' // Fork: (FORK.md §10).
 import { getManagedDataAccountService } from '../managed-data-accounts/service' // Fork: (FORK.md §8).
@@ -14,13 +19,17 @@ import type { RateLimitService } from './service/rate-limit-service'
 export function wireSavedAccountUsage(rateLimits: RateLimitService): void {
   rateLimits.setAntigravityAccountsReader(async () => {
     const state = await (await getAntigravityAccountService({ runtime: 'host' })).listAccounts()
-    return {
+    return filterAntigravityAccountsForUsage({
       activeAccountId: state.activeAccountId,
       accounts: state.accounts.map((account) => ({ id: account.id, email: account.email }))
-    }
+    })
   })
   rateLimits.setAntigravityAccountUsageProbe(async (accountId) => {
     const service = await getAntigravityAccountService({ runtime: 'host' })
+    const state = await service.listAccounts()
+    if (!isAntigravityAccountProbeAllowed(accountId, state.accounts)) {
+      return null
+    }
     return probeAntigravityAccountUsage(accountId, {
       logins: {
         read: (id) => service.readSavedCredential(id),

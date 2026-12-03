@@ -17,7 +17,18 @@ export type DelegationRouteRequest = {
   tier?: DelegationTier
   /** `agent:accountId` (or `agent:system`) keys to leave out, e.g. the coordinator's own account. */
   exclude?: readonly string[]
+  /** Fork: in headless mode, never rotate Antigravity accounts; only allow this pinned account. */
+  antigravityHeadless?: { pinnedAccount: string }
   now?: number
+}
+
+function matchesPinnedAntigravity(entry: DelegationAccountUsage, pinnedAccount: string): boolean {
+  const pinned = pinnedAccount.trim()
+  if (!pinned || pinned.toLowerCase() === 'system') {
+    return entry.accountId === null
+  }
+  const wanted = pinned.toLowerCase()
+  return entry.accountId === pinned || entry.label?.toLowerCase() === wanted
 }
 
 export function delegationAccountKey(usage: Pick<DelegationAccountUsage, 'agent' | 'accountId'>) {
@@ -63,8 +74,16 @@ export function routeDelegation(
     : (kind?.agents ?? preferences.agentOrder)
   const excluded = new Set(request.exclude ?? [])
   const now = request.now ?? Date.now()
+  const pinnedAgy = request.antigravityHeadless?.pinnedAccount
+  let addedAntigravity = false
   const candidates: Candidate[] = []
   for (const entry of usage) {
+    if (entry.agent === 'antigravity' && pinnedAgy !== undefined) {
+      if (addedAntigravity || !matchesPinnedAntigravity(entry, pinnedAgy)) {
+        continue
+      }
+      addedAntigravity = true
+    }
     const rank = order.indexOf(entry.agent)
     const tier = preferences.profiles[entry.agent]?.tier ?? 'standard'
     if (

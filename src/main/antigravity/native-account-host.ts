@@ -1,4 +1,5 @@
 import { ForkAntigravityAccountService } from './native-account-fork-service'
+import { isAntigravityHeadlessMode } from './antigravity-headless-mode'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { AntigravityAccountTarget } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
@@ -60,13 +61,14 @@ function createService(
   target: RateLimitRuntimeTarget = ANTIGRAVITY_USAGE_HOST_TARGET
 ) {
   const reporting = reportingCredentialChanges(backend)
-  // Fork: the fork's subclass adds Bridge Hub import, saved-login reads and launch-follows-agy.
+  // Fork: the fork's subclass adds Bridge Hub import, saved-login reads, launch-follows-agy and headless mode.
   return new ForkAntigravityAccountService(
     createEncryptedAntigravityAccountStore(vaultPath, reporting.parse),
     reporting,
     undefined,
     undefined,
-    target
+    target,
+    isAntigravityHeadlessMode
   )
 }
 

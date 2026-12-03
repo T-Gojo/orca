@@ -122,6 +122,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   }
 
   setAntigravityAccountUsageProbe(probe: SavedAccountUsageProbe): void {
+    this.antigravityAccountUsageProbe = probe
     this.antigravityAccountUsage.useInactiveProbe(probe, () => this.pushToRenderer())
   }
 

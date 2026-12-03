@@ -20,7 +20,11 @@ const HostOwnedSettingsSchema = z.object({
   agentDefaultSurface: z.enum(['chat', 'terminal']),
   // Retired with Orca's Antigravity server; still accepted so older clients' updates don't fail.
   antigravityGoogleSignIn: z.enum(['auto', 'agy', 'orca']),
-  antigravityServerAutoUpdateEnabled: z.boolean()
+  antigravityServerAutoUpdateEnabled: z.boolean(),
+  // Fork: Antigravity headless-only mode settings (FORK.md §17).
+  antigravityDelegationMode: z.enum(['headless', 'orca']),
+  antigravityHeadlessAccount: z.string().trim().min(1).max(256),
+  antigravityHeadlessMaxParallel: z.number().int().min(1).max(16)
 } satisfies { [K in keyof GlobalSettings]?: z.ZodType<NonNullable<GlobalSettings[K]>> })
 
 export type HostOwnedSettings = z.output<typeof HostOwnedSettingsSchema>
@@ -41,7 +45,10 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   nativeChatShellEnvironmentVariables: [],
   agentDefaultSurface: 'terminal',
   antigravityGoogleSignIn: 'auto',
-  antigravityServerAutoUpdateEnabled: true
+  antigravityServerAutoUpdateEnabled: true,
+  antigravityDelegationMode: 'headless',
+  antigravityHeadlessAccount: 'system',
+  antigravityHeadlessMaxParallel: 2
 }
 
 export const HOST_OWNED_SETTING_KEYS = HostOwnedSettingsSchema.keyof().options

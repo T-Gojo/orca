@@ -5,6 +5,7 @@ import type {
   DelegationRoute
 } from '../../shared/delegation/delegation-types'
 import { DELEGATION_AGENTS } from '../../shared/delegation/delegation-types'
+import type { AntigravityHeadlessConfig } from '../../shared/agent-accounts/antigravity/antigravity-delegation-mode'
 import { accountPace } from './delegation-pace'
 import { delegationAccountKey, routeDelegation } from './delegation-route'
 
@@ -112,6 +113,17 @@ function briefKey(text: string): string {
     .replace(/(\d+)%/g, (_match, value: string) => `${Math.round(Number(value) / 5) * 5}%`)
 }
 
+function antigravityModeLine(config: AntigravityHeadlessConfig | undefined): string[] {
+  if (!config) {
+    return []
+  }
+  return config.delegationMode === 'headless'
+    ? [
+        `antigravity: headless-only (pinned: ${config.headlessAccount}), no rotation (max ${config.headlessMaxParallel} parallel)`
+      ]
+    : ['antigravity: orca mode (multi-account)']
+}
+
 /**
  * Fork: the usage brief a coordinator agent gets with each prompt (FORK.md "Auto-delegation"):
  * its own windows and pace, each worker agent's best accounts with reset clocks and quota that
@@ -122,7 +134,8 @@ export function buildDelegationAdvice(
   preferences: DelegationPreferences,
   usage: readonly DelegationAccountUsage[],
   self: { agent: DelegationAgent; accountId?: string | null },
-  now = Date.now()
+  now = Date.now(),
+  antigravityConfig?: AntigravityHeadlessConfig
 ): { advice: string; key: string } {
   const { enabled, ownUsedPercent } = preferences.autoDelegation
   if (!enabled) {
@@ -135,14 +148,23 @@ export function buildDelegationAdvice(
   const ownKey = mine ? delegationAccountKey(mine) : null
   const workers = usage.filter((entry) => delegationAccountKey(entry) !== ownKey)
   const { line, pressed, critical } = selfLine(mine, now, ownUsedPercent)
+  const agyHeadless =
+    antigravityConfig?.delegationMode === 'headless'
+      ? { pinnedAccount: antigravityConfig.headlessAccount }
+      : undefined
   const best = (tier: 'light' | 'strong') => {
-    const result = routeDelegation(preferences, workers, { tier, now })
+    const result = routeDelegation(preferences, workers, {
+      tier,
+      now,
+      ...(agyHeadless ? { antigravityHeadless: agyHeadless } : {})
+    })
     return result.status === 'routed' ? result.route : undefined
   }
   const light = best('light')
   const strong = best('strong')
   const lines = [
     '[Orca usage brief · auto-delegation on · user’s goal: use every account’s 5h and weekly quota before it resets]',
+    ...antigravityModeLine(antigravityConfig),
     line,
     ...agentLines(preferences, workers, now),
     `Best: light → ${pick(light)} · strong → ${pick(strong)}`,

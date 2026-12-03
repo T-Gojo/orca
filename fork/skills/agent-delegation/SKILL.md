@@ -55,6 +55,34 @@ Use `ORCA_CLI_COMMAND` if it is set; otherwise `orca-dev` when `ORCA_DEV_REPO_RO
 otherwise `orca`. `ORCA` below stands for that executable. If it cannot run, report the error
 and stop.
 
+## Antigravity headless-only mode (default ON)
+
+By default (`antigravity.delegationMode = "headless"`), Orca delegates Antigravity tasks using the
+unmodified `agy` CLI in headless print mode (`agy -p ... --output-format json --add-dir <worktree>`)
+instead of spawning an interactive TUI pane on a rewritten login:
+
+- **One pinned account only, no rotation:** configured by `antigravity.headlessAccount` (default
+  `"system"` = the plain `agy` login in `~/.gemini`, or one saved vault account id/email).
+  `--account auto` and `delegation route` never rotate to a different Antigravity account. If the
+  pinned account is out of quota, route to another agent tier (`kiro`, `codex`, `claude`,
+  `mistral-vibe`, `opencode`) instead of another Antigravity account.
+- **Concurrency cap:** at most `antigravity.headlessMaxParallel` (default `2`) `agy -p` processes
+  run concurrently on the pinned account; extra headless workers queue automatically.
+- **Same orchestration channel:** Orca captures `agy`'s JSON result (`status`, `response`,
+  `conversation_id`, `usage`), stores the full log in Orca's session/archive store, and delivers
+  `worker_done` (or `escalation` on failure) to the Run mailbox so `orchestration check --wait`
+  and `orchestration worker-read` work unchanged.
+- **Follow-ups:** `orchestration send --to dispatch:<id>` resumes the same headless conversation
+  with `agy -p ... --conversation <conversation_id>`.
+- **No direct OAuth token use:** in headless mode, Orca disables direct Google OAuth userinfo calls
+  and probes quota (`agy -p /usage`) ONLY for the pinned account.
+- **How to switch modes:**
+  - CLI: `ORCA config set antigravity.delegationMode orca` (restores multi-account TUI/overlay-home
+    behavior) or `ORCA config set antigravity.delegationMode headless` (re-enables headless-only).
+  - Change pinned account or cap: `ORCA config set antigravity.headlessAccount system|<id|email>`
+    and `ORCA config set antigravity.headlessMaxParallel 2`.
+  - Settings UI: Settings → Accounts → Antigravity → **Headless-only mode (agy -p)**.
+
 ## 1. Check usage and pick a route
 
 ```text

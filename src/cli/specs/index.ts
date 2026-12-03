@@ -1,5 +1,6 @@
 import type { CommandSpec } from '../discovery/command-spec'
 import { ACCOUNT_COMMAND_SPECS } from './account'
+import { CONFIG_COMMAND_SPECS } from './config'
 import { DELEGATION_COMMAND_SPECS } from './delegation'
 import { ECOSYSTEM_COMMAND_SPECS } from './ecosystem'
 import { AUTH_COMMAND_SPECS } from './auth'
@@ -55,7 +56,8 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...REFERENCE_COMMAND_SPECS,
   ...ARTIFACT_COMMAND_SPECS,
   ...ACCOUNT_COMMAND_SPECS,
-  // Fork: cross-agent delegation & unified ecosystem.
+  // Fork: cross-agent delegation, config & unified ecosystem.
+  ...CONFIG_COMMAND_SPECS,
   ...DELEGATION_COMMAND_SPECS,
   ...ECOSYSTEM_COMMAND_SPECS,
   ...AUTH_COMMAND_SPECS,

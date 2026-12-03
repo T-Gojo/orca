@@ -1,6 +1,8 @@
 import { readFetchResponseJsonWithinLimit } from '../../shared/network/fetch-response-body'
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
 import { getMainHttpClient } from '../network/http-client'
+// Fork: headless-only mode forbids Orca from sending Antigravity OAuth tokens to Google (FORK.md §17).
+import { isAntigravityHeadlessMode } from './antigravity-headless-mode'
 import {
   readGoogleIdentityClaims,
   type AntigravityCredentialIdentity
@@ -14,6 +16,11 @@ const UNCONFIRMED = 'Google did not confirm the signed-in Antigravity account; n
 export async function fetchGoogleIdentity(
   accessToken: string
 ): Promise<AntigravityCredentialIdentity> {
+  if (isAntigravityHeadlessMode()) {
+    throw new Error(
+      'Antigravity headless mode is enabled: direct Google OAuth userinfo calls are disabled.'
+    )
+  }
   let response: Response
   try {
     response = await getMainHttpClient().fetch(USERINFO_URL, {

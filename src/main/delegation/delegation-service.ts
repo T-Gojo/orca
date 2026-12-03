@@ -6,6 +6,7 @@ import type {
 } from '../../shared/delegation/delegation-types'
 import { isDelegationAgent } from '../../shared/delegation/delegation-types'
 import { getAntigravityAccountService } from '../antigravity/native-account-host'
+import { getAntigravityHeadlessConfig } from '../antigravity/antigravity-headless-mode'
 import { getKiroAccountService } from '../kiro/kiro-account-host'
 import { readKiroCliWhoamiEmail } from '../kiro/kiro-cli-whoami'
 // Fork: mistral-vibe joins the delegation tables (FORK.md §8).
@@ -94,6 +95,7 @@ export async function readDelegationUsage(
   ])
   const mistralUsage = mistral ? mistralUsageInput(mistral) : { accounts: [], systemLogin: null }
   const openCodeUsage = openCode ?? { accounts: [], systemLogin: null }
+  const agyConfig = getAntigravityHeadlessConfig()
   return {
     usage: buildDelegationUsage({
       rateLimits: snapshot.rateLimits,
@@ -106,6 +108,9 @@ export async function readDelegationUsage(
       mistralSystemLogin: mistralUsage.systemLogin,
       openCode: openCodeUsage.accounts,
       openCodeSystemLogin: openCodeUsage.systemLogin,
+      ...(agyConfig.delegationMode === 'headless'
+        ? { antigravityHeadless: { pinnedAccount: agyConfig.headlessAccount } }
+        : {}),
       maxUsedPercent: preferences.maxUsedPercent
     }),
     readAt: Date.now()
@@ -140,7 +145,13 @@ export async function routeDelegationTask(
     readDelegationUsage(runtime, { refresh: request.refresh }),
     readDelegationPreferences()
   ])
-  return routeDelegation(preferences, usage, request)
+  const agyConfig = getAntigravityHeadlessConfig()
+  return routeDelegation(preferences, usage, {
+    ...request,
+    ...(agyConfig.delegationMode === 'headless'
+      ? { antigravityHeadless: { pinnedAccount: agyConfig.headlessAccount } }
+      : {})
+  })
 }
 
 /** Resolves `--account` (an id, email, `system`, or `auto`) to one of the agent's accounts. */
@@ -154,6 +165,32 @@ export async function resolveDelegationAccount(
       // Fork: mistral-vibe and opencode join the --account agents (FORK.md §8).
       `--account works with claude, codex, antigravity, kiro, mistral-vibe and opencode workers, not ${agent}.`
     )
+  }
+  const agyConfig = getAntigravityHeadlessConfig()
+  if (agent === 'antigravity' && agyConfig.delegationMode === 'headless') {
+    const { usage } = await readDelegationUsage(runtime, { refresh: reference === 'auto' })
+    const pinned = usage.find((entry) => entry.agent === 'antigravity')
+    if (!pinned || (!pinned.available && reference === 'auto')) {
+      throw new Error(
+        pinned?.error ??
+          `Antigravity is in headless-only mode (pinned: ${agyConfig.headlessAccount}), and that account is unavailable or at its quota limit; route to another agent tier instead.`
+      )
+    }
+    const pinnedLabel = pinned.label ?? pinned.accountId ?? 'system'
+    const matchesReference =
+      reference === 'auto' ||
+      (reference === 'system' && pinned.accountId === null) ||
+      (pinned.accountId !== null && reference === pinned.accountId) ||
+      pinned.label?.toLowerCase() === reference.toLowerCase()
+    if (!matchesReference) {
+      throw new Error(
+        `Antigravity is in headless-only mode (pinned: ${pinnedLabel}), no rotation. Requested account "${reference}" is blocked; update antigravity.headlessAccount or switch antigravity.delegationMode to "orca".`
+      )
+    }
+    if (pinned.error && !pinned.available) {
+      throw new Error(pinned.error)
+    }
+    return { agent: 'antigravity', accountId: pinned.accountId, label: pinned.label }
   }
   if (reference === 'auto') {
     const routed = await routeDelegationTask(runtime, { agent, refresh: true })

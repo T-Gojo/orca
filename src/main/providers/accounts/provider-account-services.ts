@@ -19,6 +19,11 @@ import {
   getAntigravityAccountService,
   setAntigravityNativeCredentialChangeListener
 } from '../../antigravity/native-account-host'
+// Fork: wire Antigravity headless-only mode settings reader (FORK.md §17).
+import {
+  isAntigravityHeadlessMode,
+  setAntigravityHeadlessSettingsReader
+} from '../../antigravity/antigravity-headless-mode'
 import { createAccountRuntimeTargetSettingsSync } from '../../rate-limits/service/account-runtime-target-sync'
 import { resolveInactiveCodexAccounts } from '../../rate-limits/inactive-codex-accounts'
 import { normalizeClaudeRuntimeSelection } from '../../claude-accounts/selection/runtime-selection'
@@ -164,6 +169,8 @@ export function createProviderAccountServices(
   )
   // Hidden Muse meters must not spawn the Muse CLI.
   rateLimits.setMuseUsageEnabledResolver(() => store.getUI().statusBarItems.includes('muse'))
+  // Fork: wire Antigravity headless-only mode before probes and account readers start (FORK.md §17).
+  setAntigravityHeadlessSettingsReader(() => store.getSettings())
   // Fork: per-saved-account Kiro and Antigravity usage (FORK.md sections 1 and 2).
   wireSavedAccountUsage(rateLimits)
   setAntigravityNativeCredentialChangeListener(() =>
@@ -171,9 +178,14 @@ export function createProviderAccountServices(
   )
   // agy has one shared login: attribute readings to saved accounts instead of switching to read others.
   rateLimits.setAntigravityAccountUsageRecorder({
-    begin: async (target) => (await getAntigravityAccountService(target)).beginUsageRead(),
+    begin: async (target) =>
+      isAntigravityHeadlessMode()
+        ? null
+        : (await getAntigravityAccountService(target)).beginUsageRead(),
     finish: async (target, login, limits) =>
-      (await getAntigravityAccountService(target)).finishUsageRead(login, limits)
+      isAntigravityHeadlessMode()
+        ? { switched: false, account: { id: null, email: null }, accounts: [] }
+        : (await getAntigravityAccountService(target)).finishUsageRead(login, limits)
   })
   rateLimits.setNetworkProxySettingsResolver(() => store.getSettings())
   rateLimits.setInactiveClaudeAccountsResolver(() => {

@@ -24,6 +24,8 @@ import {
 } from './worker-follow-up-placement'
 import { inspectWorkerTerminal } from '../observation/worker-observation'
 import { completeWorkerTerminalRelease } from '../release/worker-release-completion'
+// Fork: headless Antigravity follow-ups resume via `agy -p --conversation <id>` (FORK.md §17).
+import { chooseHeadlessAntigravityFollowUpPlacement } from '../start/antigravity-headless-worker-lifecycle'
 
 const RELEASE_SETTLE_WAIT_MS = 15_000
 
@@ -65,6 +67,11 @@ export async function chooseWorkerFollowUpPlacement(
     )
   }
   const options = parseStartOptions(worker.start_options)
+  // Fork: keep headless Antigravity follow-ups on `agy -p --conversation <id>` instead of reopening a TUI.
+  const headless = chooseHeadlessAntigravityFollowUpPlacement(db, latest, worker, found, worktreeId)
+  if (headless) {
+    return headless
+  }
   const resource = found && (await settledRelease(db, found))
   if (resource && isStructuredWorkerHandle(resource.terminal_handle)) {
     const handle = resource.terminal_handle

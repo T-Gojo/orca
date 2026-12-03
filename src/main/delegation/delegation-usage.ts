@@ -7,6 +7,7 @@ import type {
   DelegationAgent,
   DelegationUsageWindow
 } from '../../shared/delegation/delegation-types'
+import { resolvePinnedAntigravityAccount } from '../antigravity/antigravity-headless-mode'
 
 type SavedAccount = { id: string; email: string | null }
 type ManagedAccounts = { accounts: readonly SavedAccount[]; activeAccountId: string | null }
@@ -28,6 +29,8 @@ export type DelegationUsageInput = {
   openCode?: readonly SavedAccount[]
   /** The machine's own OpenCode key when it matches no saved account, for `--account system`. */
   openCodeSystemLogin?: { label: string | null } | null
+  /** Fork: when set, Antigravity runs in headless-only mode pinned to this one account (FORK.md §17). */
+  antigravityHeadless?: { pinnedAccount: string }
   maxUsedPercent: number
 }
 
@@ -193,11 +196,68 @@ export function openCodeSystemRow(
     : []
 }
 
+/** Fork: headless mode exposes ONLY the single pinned Antigravity account (system or one vault account). */
+export function antigravityHeadlessRows(
+  accounts: readonly SavedAccount[],
+  rateLimits: Pick<RateLimitState, 'antigravity' | 'antigravityAccounts'>,
+  pinnedAccount: string,
+  maxUsedPercent: number
+): DelegationAccountUsage[] {
+  const pinned = resolvePinnedAntigravityAccount(pinnedAccount, accounts)
+  if (pinned.kind === 'system') {
+    return [
+      row(
+        'antigravity',
+        { accountId: null, label: 'system', active: true },
+        rateLimits.antigravity ?? null,
+        null,
+        maxUsedPercent
+      )
+    ]
+  }
+  if (pinned.kind === 'vault') {
+    const reading =
+      rateLimits.antigravityAccounts.find((entry) => entry.accountId === pinned.id)?.rateLimits ??
+      rateLimits.antigravity ??
+      null
+    return [
+      row(
+        'antigravity',
+        { accountId: pinned.id, label: pinned.email ?? pinned.id, active: true },
+        reading,
+        null,
+        maxUsedPercent
+      )
+    ]
+  }
+  return [
+    {
+      agent: 'antigravity',
+      accountId: null,
+      label: pinned.configured,
+      active: false,
+      usedPercent: null,
+      windows: [],
+      readAt: null,
+      error: `Pinned Antigravity headless account "${pinned.configured}" was not found in Orca.`,
+      available: false
+    }
+  ]
+}
+
 /** Every account each delegation agent can run on, with the share of its plan it has used. */
 export function buildDelegationUsage(input: DelegationUsageInput): DelegationAccountUsage[] {
   const { rateLimits: state, maxUsedPercent } = input
+  const antigravityRows = input.antigravityHeadless
+    ? antigravityHeadlessRows(
+        input.antigravity,
+        state,
+        input.antigravityHeadless.pinnedAccount,
+        maxUsedPercent
+      )
+    : savedRows('antigravity', input.antigravity, state.antigravityAccounts, maxUsedPercent)
   return [
-    ...savedRows('antigravity', input.antigravity, state.antigravityAccounts, maxUsedPercent),
+    ...antigravityRows,
     ...savedRows('kiro', input.kiro, state.kiroAccounts ?? [], maxUsedPercent),
     ...kiroLoginRow(state, input.kiroLoginEmail, maxUsedPercent),
     ...managedRows('codex', input.codex, state.codex, state.inactiveCodexAccounts, maxUsedPercent),

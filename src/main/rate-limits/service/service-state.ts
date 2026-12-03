@@ -31,7 +31,13 @@ import type { NetworkProxySettings } from '../../../shared/network/network-proxy
 import { readGrokAuthSession } from '../providers/grok/grok-auth'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
-import { SavedAccountUsageTracker, type SavedAccountsReader } from '../saved-account-usage'
+import {
+  SavedAccountUsageTracker,
+  type SavedAccountsReader,
+  type SavedAccountUsageProbe
+} from '../saved-account-usage'
+// Fork: Antigravity headless mode probes only the pinned account (FORK.md §17).
+import { fetchAntigravityUsageForMode } from '../antigravity-headless-usage-probe'
 import { fetchKiroRateLimits } from '../kiro-usage-fetcher'
 
 export abstract class RateLimitServiceState {
@@ -149,6 +155,7 @@ export abstract class RateLimitServiceState {
   protected antigravityAccounts: AntigravityAccountUsage[] = []
   protected museUsageEnabledResolver: MuseUsageEnabledResolver | null = null
   protected antigravityAccountsReader: SavedAccountsReader | null = null
+  protected antigravityAccountUsageProbe: SavedAccountUsageProbe | null = null
   protected antigravityAccountUsage = new SavedAccountUsageTracker('antigravity', () =>
     join(getAppEnvironment().getPath('userData'), 'antigravity-accounts', 'usage-cache.json')
   )
@@ -304,14 +311,19 @@ export abstract class RateLimitServiceState {
     )
   }
 
-  /** Fork: also reads inactive saved Antigravity accounts. Why host only: the probe runs the host's agy. */
+  /** Fork: also reads inactive saved Antigravity accounts (or only the pinned account in headless mode). */
   protected fetchAntigravityWithSavedAccounts(
     target: RateLimitRuntimeTarget,
     fetch: () => Promise<ProviderRateLimits>,
     force: boolean
   ): Promise<ProviderRateLimits> {
-    return target.runtime === 'host'
-      ? this.antigravityAccountUsage.track(this.antigravityAccountsReader, fetch, force)
-      : fetch()
+    return fetchAntigravityUsageForMode({
+      target,
+      fetchSystem: fetch,
+      track: (read, run, refresh) => this.antigravityAccountUsage.track(read, run, refresh),
+      accountsReader: this.antigravityAccountsReader,
+      probeAccount: this.antigravityAccountUsageProbe,
+      force
+    })
   }
 }

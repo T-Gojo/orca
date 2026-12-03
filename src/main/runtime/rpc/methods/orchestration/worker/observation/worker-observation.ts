@@ -14,6 +14,8 @@ import type {
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../../shared/workspace-layout/layout-owner-switch'
 import { exposeDispatchContext } from './dispatch-context-exposure'
 import { resolvePinnedFederatedServer } from '../../../../../orchestration/legacy-remote-home/pinned-federated-server'
+// Fork: headless Antigravity liveness inspection (FORK.md §17).
+import { inspectHeadlessAntigravityWorker } from '../start/antigravity-headless-worker-lifecycle'
 
 /** Recover live handles by recorded process incarnation so stale durable handles cannot hide and leak running workers. */
 export async function inspectWorkerTerminal(
@@ -38,6 +40,10 @@ export async function inspectWorkerTerminal(
     worker?.agent_terminal_handle ?? db.getDispatchContextById(dispatchId)?.assignee_handle
   if (!terminalHandle) {
     return { terminal: null, exact: false, status: 'unattached', terminalHandle: null }
+  }
+  const headless = inspectHeadlessAntigravityWorker(dispatchId, terminalHandle)
+  if (headless) {
+    return headless
   }
   const session = await inspectSessionWorker(runtime, db, dispatchId, terminalHandle)
   if (session) {

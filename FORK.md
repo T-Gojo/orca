@@ -629,6 +629,51 @@ elevated, since the kernel level often stays "normal" while a 16 GB Mac swaps ha
 - **Files:** `src/main/resource-governor/memory-pressure-level.ts`, `src/main/resource-governor/memory-pressure-governor.ts`.
 - **Hooks into:** `core-runtime-activation.ts` (starts it), `workspace-process-listing.ts` (`idleSweep.idleMs`).
 
+### 17. Antigravity headless-only mode (default ON, switchable)
+
+Per Antigravity Terms §6 and FAQ, Orca defaults `antigravity.delegationMode` to `"headless"` so Antigravity
+delegation uses only the unmodified `agy` CLI in headless print mode (`agy -p`), on one pinned account, with no
+account rotation and no direct OAuth token calls from Orca. Existing vault data, probe homes, and rewritten-login
+code remain intact; switching back to `"orca"` restores multi-account behavior immediately.
+
+- **Settings (`HostOwnedSettings` + `orca config` CLI + Settings UI):**
+  - `antigravity.delegationMode` (`antigravityDelegationMode`): `'headless'` (default) | `'orca'`.
+  - `antigravity.headlessAccount` (`antigravityHeadlessAccount`): `'system'` (default, plain `~/.gemini` `agy` login) or one saved vault account id/email.
+  - `antigravity.headlessMaxParallel` (`antigravityHeadlessMaxParallel`): integer `1..16` (default `2`) concurrent `agy -p` runs on the pinned account.
+  - CLI: `orca config get|set|list` (`src/cli/specs/config.ts`, `src/cli/config/config-handlers.ts`).
+  - Settings UI: `AntigravityHeadlessModeRows.tsx` inside Settings → Accounts → Antigravity.
+- **Headless worker execution:** `orchestration worker-start --agent antigravity` runs
+  `agy -p "<spec>" --output-format json [--model ...] [--effort ...] --print-timeout <cap> --add-dir <worktree>`
+  (or pipes long specs over `--input-format stream-json --output-format stream-json`) in the worker's worktree
+  under a per-account concurrency semaphore (`HeadlessConcurrencyPool`). On exit, stdout/JSON is archived to
+  `userData/antigravity-headless-sessions/<dispatchId>.json` and `worker_terminal_archives` (`transcript_pin` v2),
+  `conversation_id` is saved in `worker_terminal_resources.resume_session`, and `worker_done` (or `escalation` on
+  failure) is posted to the Run mailbox so `orchestration check --wait` and `worker-read` work unchanged.
+  Follow-ups (`orchestration send --to dispatch:<id>`) resume with `--conversation <conversation_id>`.
+- **Pinned routing & usage brief:** `delegation-usage.ts`, `delegation-route.ts`, and `delegation-service.ts` expose
+  only the single pinned Antigravity account in headless mode, refuse non-pinned `--account` overrides, never rotate
+  Antigravity accounts, and fall back to other agent tiers when the pinned account is out of quota. The injected
+  usage brief announces `antigravity: headless-only (pinned: <account>), no rotation`.
+- **No direct OAuth token use:** `google-userinfo-identity.ts` refuses Google userinfo requests in headless mode,
+  `ForkAntigravityAccountService` skips native credential reads/reconciliation, and `antigravity-headless-usage-probe.ts`
+  limits `agy -p /usage` quota probing to only the pinned account.
+- **Files:** `src/shared/agent-accounts/antigravity/antigravity-delegation-mode.ts`,
+  `src/main/antigravity/antigravity-headless-mode.ts`, `src/main/antigravity/antigravity-headless-command.ts`,
+  `src/main/antigravity/antigravity-headless-concurrency.ts`, `src/main/antigravity/antigravity-headless-archive.ts`,
+  `src/main/antigravity/antigravity-headless-settlement.ts`, `src/main/antigravity/antigravity-headless-runner.ts`,
+  `src/main/rate-limits/antigravity-headless-usage-probe.ts`,
+  `src/main/runtime/rpc/methods/orchestration/worker/start/antigravity-headless-worker-start.ts`,
+  `src/main/runtime/rpc/methods/orchestration/worker/start/antigravity-headless-worker-lifecycle.ts`,
+  `src/cli/specs/config.ts`, `src/cli/config/config-handlers.ts`,
+  `src/renderer/src/components/settings/accounts/providers/AntigravityHeadlessModeRows.tsx`.
+- **Hooks into:** `global-settings-base.ts`, `default-global-settings.ts`, `host-owned-settings.ts`,
+  `google-userinfo-identity.ts`, `native-account-fork-service.ts`, `native-account-host.ts`,
+  `provider-account-services.ts`, `saved-account-usage-wiring.ts`, `service-state.ts`, `rate-limit-service.ts`,
+  `delegation-usage.ts`, `delegation-route.ts`, `delegation-service.ts`, `delegation-advice.ts`,
+  `delegation-methods.ts`, `worker-start-method.ts`, `worker-follow-up-choice.ts`, `worker-observation.ts`,
+  `single-worker-stop.ts`, `AntigravityAccountsSection.tsx`, `src/cli/specs/index.ts`,
+  `handler-group-manifest.ts`, `fork/skills/agent-delegation/SKILL.md`.
+
 ### Upstream gate notes (main-process rules)
 
 - Fork main-process code uses only `fs/promises` (upstream's `main-sync-fs` ratchet). The Kiro vault store is

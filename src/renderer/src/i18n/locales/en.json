@@ -25647,7 +25647,18 @@
       "chatPasteCode": "Paste the code",
       "chatPasteCodeLabel": "The code Google shows after you sign in, or that page's address",
       "bridgeHubImport": "Import from Bridge Hub",
-      "bridgeHubImported": "Imported {{imported}} accounts from Bridge Hub; {{skipped}} were already saved."
+      "bridgeHubImported": "Imported {{imported}} accounts from Bridge Hub; {{skipped}} were already saved.",
+      "headlessModeUpdateFailed": "Could not update Antigravity mode on {{host}}.",
+      "headlessAccountUpdateFailed": "Could not update Antigravity pinned account on {{host}}.",
+      "headlessMaxParallelUpdateFailed": "Could not update Antigravity concurrency cap on {{host}}.",
+      "headlessMode": "Headless-only mode (agy -p)",
+      "headlessModeUnsupported": "Update Orca on {{host}} to configure Antigravity headless mode.",
+      "headlessModeDescription": "Run Antigravity delegation as unmodified agy -p calls on one pinned account with no rotation or direct OAuth token calls. Turn off to restore multi-account Orca mode.",
+      "headlessAccount": "Pinned headless account",
+      "headlessAccountDescription": "Only this account is used for headless agy -p runs and quota probes. System uses plain agy in ~/.gemini.",
+      "headlessAccountSystem": "System (~/.gemini)",
+      "headlessMaxParallel": "Max parallel headless runs",
+      "headlessMaxParallelDescription": "Maximum concurrent agy -p processes allowed on the pinned account."
     },
     "claude": {
       "added": "Account added. Select it to use it for the next Claude you start.",

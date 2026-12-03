@@ -205,6 +205,10 @@ export function buildDefaultSettings(args: {
     browserClientHostedRemoteEnabled: true,
     antigravityManagedAgyEnabled: true,
     antigravityServerAutoUpdateEnabled: true,
+    // Fork: Antigravity headless-only mode defaults on (FORK.md §17).
+    antigravityDelegationMode: 'headless',
+    antigravityHeadlessAccount: 'system',
+    antigravityHeadlessMaxParallel: 2,
     floatingTerminalDefaultedForAllUsers: true,
     floatingTerminalCwd: '~',
     floatingTerminalTrustedCwds: [],

@@ -45,7 +45,12 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     load: async () => (await import('../accounts/account.js')).ACCOUNT_HANDLERS
   },
   AUTH_HANDLER_GROUP,
-  // Fork: cross-agent delegation & unified ecosystem.
+  // Fork: cross-agent delegation, config & unified ecosystem.
+  {
+    name: 'config',
+    keys: ['config get', 'config set', 'config list'],
+    load: async () => (await import('../config/config-handlers.js')).CONFIG_HANDLERS
+  },
   ECOSYSTEM_HANDLER_GROUP,
   {
     name: 'delegation',
