@@ -461,9 +461,16 @@ function main() {
   const orcaHermes = stageEcosystemRuntime(homeDir, dryRun)
   const rikugan = discoverRikugan(homeDir)
 
-  const servers = [
-    { kind: 'stdio', name: 'browser-use', command: browserUse.command, args: browserUse.args }
-  ]
+  // browser-use is opt-in (2026-12-04): Dusk + chrome-devtools cover browsing. Set ORCA_MCP_BROWSER_USE=1 to sync it again.
+  const servers = []
+  if (process.env.ORCA_MCP_BROWSER_USE === '1') {
+    servers.push({
+      kind: 'stdio',
+      name: 'browser-use',
+      command: browserUse.command,
+      args: browserUse.args
+    })
+  }
   if (computerUse) {
     servers.push({
       kind: 'stdio',
