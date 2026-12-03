@@ -34,7 +34,7 @@ export async function queryFallbackBridgeLlm(
     }
   }
   try {
-    const res = await fetch('https://oaibo.jumpbump.in/v1/chat/completions', {
+    const res = await fetch('https://me-oaibo.tp9.top/v1/chat/completions', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${secrets.OAIBO_API_KEY}`,
@@ -84,7 +84,7 @@ export async function synthesizeSkillMarkdownForTopic(
     : { text: '', itemCount: 0 }
   const secrets = await readEcosystemSecrets(home)
   if (secrets.OAIBO_API_KEY) {
-    const synthRes = await fetch('https://oaibo.jumpbump.in/v1/chat/completions', {
+    const synthRes = await fetch('https://me-oaibo.tp9.top/v1/chat/completions', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${secrets.OAIBO_API_KEY}`,

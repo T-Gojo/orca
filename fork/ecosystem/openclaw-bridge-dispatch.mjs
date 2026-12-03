@@ -312,7 +312,7 @@ export async function dispatchAskToOrca({
       }
     }
     if (secrets.OAIBO_API_KEY) {
-      const llmRes = await fetch('https://oaibo.jumpbump.in/v1/chat/completions', {
+      const llmRes = await fetch('https://me-oaibo.tp9.top/v1/chat/completions', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${String(secrets.OAIBO_API_KEY)}`,
@@ -391,7 +391,7 @@ export async function transcribeAudioBuffer(audioBuf, ext = '.ogg') {
       const form = new FormData()
       form.append('file', new Blob([audioBuf]), `voice${String(ext)}`)
       form.append('model', 'whisper-1')
-      const res = await fetch('https://oaibo.jumpbump.in/v1/audio/transcriptions', {
+      const res = await fetch('https://me-oaibo.tp9.top/v1/audio/transcriptions', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${String(secrets.OAIBO_API_KEY)}`,
