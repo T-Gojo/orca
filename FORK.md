@@ -676,16 +676,26 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
 
 ### 19. Resources (RAM) right-sidebar panel and background-launch handover
 
-- **Resources panel:** a right-sidebar tab (`'resources'`, memory-stick icon) showing the existing status-bar Resource
-  Manager as a full panel: RAM/CPU per project → workspace → chat/terminal session, Orca's own app processes, orphaned
-  PTYs, a PTYs tab, and Kill with confirmation (Orca's own stop paths, not raw `kill`). It samples only while the panel
-  is mounted and the window is visible, exactly like the popover. No second sampler.
-  - **Files:** `src/renderer/src/components/right-sidebar/resources/ResourcesSidebarPanel.tsx`,
-    `src/renderer/src/components/status-bar/resources/resource-usage-view-content.tsx` (shared by popover and panel).
-  - **Hooks into:** `useResourceUsageStatusController({ alwaysOpen })`, `ResourceUsageStatusSegment.tsx` (renders the
-    shared content), `STATIC_RIGHT_SIDEBAR_TABS`, `right-sidebar-route.ts`, `ui-selection-normalization.ts`,
-    `right-sidebar-default-activity-items.ts` (+ `activity-bar-arrangement.test.ts`), `right-sidebar-panel-content.tsx`,
-    `en.json` (`rightSidebar.resources.tab`).
+- **Resources panel (per machine):** a right-sidebar tab (`'resources'`, memory-stick icon) with one section per
+  machine: this one and every paired machine (`runtimeEnvironments`), each read from its own runtime, so a Windows PC
+  shows Windows RAM and the Mac shows macOS RAM. Each section: host RAM used/total, Orca app, then every terminal and
+  chat agent (plus "Other agent processes" for unattributed agents such as headless workers) largest first, with a
+  Working/Idle dot (CPU ≥ 3% or terminal output in the last 15 s), a "Working only" filter, and Close:
+  - terminal → `terminal.close` by handle (whole PTY tree ends; local orphans via `pty.kill`);
+  - chat → `resources.releaseChat` (`releaseIdleSession(id, true)`: the agent stops as the idle sweep would, the
+    conversation resumes on its next message); if a later sample still lists it, "Stop it now" → `agentSession.close`.
+  - Working rows ask for confirmation first. Verified 2026-12-05 on macOS: a 600 MB terminal closed and its process
+    exited; a Claude chat released and used memory fell 1.2 GB.
+  - Paired machines get the full picture (`resources.machine`), unlike `diagnostics.memory`'s terminals-only reply.
+  - **Files:** `src/main/resource-governor/machine-resources.ts`,
+    `src/main/runtime/rpc/methods/host-management/machine-resource-methods.ts`,
+    `src/shared/diagnostics/machine-resources-types.ts`, `src/shared/rpc-contract/machine-resources-params.ts`,
+    `src/renderer/src/components/right-sidebar/resources/*` (`ResourcesSidebarPanel.tsx`,
+    `MachineResourcesSection.tsx`, `use-machine-resources.ts`, `machine-resource-actions.ts`).
+  - **Hooks into:** `rpc-method-registry.ts` (appended `MACHINE_RESOURCE_METHODS`), regenerated
+    `rpc-params-catalog.generated.ts`, `STATIC_RIGHT_SIDEBAR_TABS`, `right-sidebar-route.ts`,
+    `ui-selection-normalization.ts`, `right-sidebar-default-activity-items.ts` (+ `activity-bar-arrangement.test.ts`),
+    `right-sidebar-panel-content.tsx`, `en.json` (`rightSidebar.resources.*`).
 - **Background-launch handover:** a copy started hidden by an agent (`ORCA_BACKGROUND_LAUNCH=1`) used to keep the
   single-instance lock forever and ignore the user's later launches (nothing opened; seen on the Windows PC). Each launch
   now passes `{ backgroundLaunch }` as single-instance `additionalData`; when a non-background, non-serve launch reaches

@@ -43,10 +43,7 @@ let lastSelectedResourceTab: 'resources' | 'ptys' = 'resources'
 
 const POLL_MS = 2_000
 
-// Fork: `alwaysOpen` keeps the view live while the right-sidebar Resources panel is mounted (FORK.md §19).
-export function useResourceUsageStatusController({
-  alwaysOpen = false
-}: { alwaysOpen?: boolean } = {}) {
+export function useResourceUsageStatusController() {
   const t = useTranslate()
   const snapshot = useAppStore((s) => s.memorySnapshot)
   const memorySnapshotError = useAppStore((s) => s.memorySnapshotError)
@@ -60,10 +57,9 @@ export function useResourceUsageStatusController({
   const workspaceSpaceScannedAt = useAppStore((s) => s.workspaceSpaceAnalysis?.scannedAt ?? null)
   const workspaceSpaceScanning = useAppStore((s) => s.workspaceSpaceScanning)
 
-  const [popoverOpen, setOpen] = useState(false)
-  const open = alwaysOpen || popoverOpen
+  const [open, setOpen] = useState(false)
   const [selectedTab, setSelectedTabState] = useState(lastSelectedResourceTab)
-  useEffect(() => (popoverOpen ? trackResourceManagerOpen() : undefined), [popoverOpen])
+  useEffect(() => (open ? trackResourceManagerOpen() : undefined), [open])
   const setSelectedTab = (tab: string): void => {
     if (tab !== 'resources' && tab !== 'ptys') {
       return

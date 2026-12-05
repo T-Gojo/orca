@@ -34,6 +34,8 @@ import { TERMINAL_DAEMON_METHODS } from './terminal/terminal-daemon'
 import { ACCOUNT_METHODS } from './accounts/accounts'
 import { ANTIGRAVITY_ACCOUNT_METHODS } from './accounts/antigravity-accounts'
 import { KIRO_ACCOUNT_METHODS } from './accounts/kiro-accounts'
+// Fork: per-machine Resources panel (FORK.md §19).
+import { MACHINE_RESOURCE_METHODS } from './host-management/machine-resource-methods'
 import { MISTRAL_ACCOUNT_METHODS } from './accounts/mistral-accounts'
 import { DELEGATION_METHODS } from './delegation/delegation-methods'
 import { ORCA_ACCOUNT_METHODS } from './orca-account'
@@ -274,7 +276,9 @@ const SERVICE_RPC_METHODS = [
   ...(ORCA_SIDEBAR_INPUTS_IS_MAIN ? SIDEBAR_INPUT_METHODS : []),
   ...SIDEBAR_REPO_ICON_METHODS,
   ...UPDATER_METHODS,
-  ...AUTOMATIC_WORK_METHODS
+  ...AUTOMATIC_WORK_METHODS,
+  // Fork: per-machine Resources panel (FORK.md §19).
+  ...MACHINE_RESOURCE_METHODS
 ] as const
 
 type ConcatMethods<A extends readonly unknown[], B extends readonly unknown[]> = readonly [

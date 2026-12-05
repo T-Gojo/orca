@@ -31578,7 +31578,32 @@
       "undo": "Undo"
     },
     "resources": {
-      "tab": "Resources"
+      "tab": "Resources",
+      "active": "Working",
+      "activeOnly": "Working only",
+      "cancel": "Cancel",
+      "close": "Close {{name}}",
+      "closeFailed": "Couldn't close {{name}}.",
+      "confirmChat": "This chat is working right now. Its agent stops; the conversation stays and continues on your next message.",
+      "confirmClose": "Close",
+      "confirmTerminal": "This terminal is working right now. It and everything running in it will end.",
+      "confirmTitle": "Close {{name}}?",
+      "forceStop": "Stop it now",
+      "hostUsed": "{{used}} of {{total}} used",
+      "idle": "Idle",
+      "loading": "Reading…",
+      "none": "No terminals or chats are running.",
+      "noneActive": "Nothing is working right now.",
+      "orcaApp": "Orca app",
+      "platformLinux": "Linux",
+      "platformMac": "Mac",
+      "platformWindows": "Windows",
+      "refresh": "Refresh",
+      "stillWorking": "Still working.",
+      "thisMachine": "This {{platform}} ({{hostname}})",
+      "thisMachineLoading": "This machine",
+      "unreachable": "Can't reach this machine right now.",
+      "updateRequired": "Update Orca on this machine to see its sessions."
     }
   },
   "ecosystem": {

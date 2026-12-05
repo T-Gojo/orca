@@ -665,6 +665,7 @@ import {
 } from './linear/linear-params'
 import { CreateProject } from './linear/linear-project-create-params'
 import { LinkPreviewGetParams } from './link-preview/link-preview-params'
+import { MachineChatReleaseParams } from './machine-resources-params'
 import {
   McpServerAdd,
   McpServerAgentFilesAllow,
@@ -2155,6 +2156,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'repo.show': RepoShow,
   'repo.sparsePresets': RepoSelector,
   'repo.update': RepoUpdate,
+  'resources.machine': null,
+  'resources.releaseChat': MachineChatReleaseParams,
   'runtime.automaticWork.resume': null,
   'runtime.automaticWork.status': null,
   'runtime.clientCapabilities.update': ClientCapabilitiesUpdate,
