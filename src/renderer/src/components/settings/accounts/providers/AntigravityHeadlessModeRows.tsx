@@ -1,7 +1,6 @@
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import { SettingsRow, SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import { useHostSetting, useSettingsHostLabel } from '../../host-scope/use-host-setting'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui/select'
@@ -10,11 +9,9 @@ const MAX_PARALLEL_OPTIONS = [1, 2, 3, 4, 6, 8] as const
 
 /** Fork: Settings UI controls for Antigravity headless-only mode (FORK.md §17). */
 export function AntigravityHeadlessModeRows({
-  owner,
-  state
+  owner
 }: {
   owner: RuntimeClientTarget
-  state: AntigravityAccountState | null
 }): React.JSX.Element {
   const t = useTranslate()
   const localSettings = useAppStore((store) => store.settings) ?? {}
@@ -32,17 +29,6 @@ export function AntigravityHeadlessModeRows({
       { host: hostLabel }
     )
   })
-  const accountSetting = useHostSetting({
-    owner,
-    settingKey: 'antigravityHeadlessAccount',
-    localSettings,
-    updateLocalSettings,
-    updateFailedMessage: t(
-      'accounts.antigravity.headlessAccountUpdateFailed',
-      'Could not update Antigravity pinned account on {{host}}.',
-      { host: hostLabel }
-    )
-  })
   const parallelSetting = useHostSetting({
     owner,
     settingKey: 'antigravityHeadlessMaxParallel',
@@ -57,17 +43,7 @@ export function AntigravityHeadlessModeRows({
 
   const isHeadless =
     modeSetting.setting.state === 'ready' ? modeSetting.setting.value === 'headless' : false
-  const pinnedAccount =
-    accountSetting.setting.state === 'ready' ? accountSetting.setting.value : 'system'
   const maxParallel = parallelSetting.setting.state === 'ready' ? parallelSetting.setting.value : 2
-
-  const savedAccounts = state?.accounts ?? []
-  const pinnedIsKnown =
-    pinnedAccount === 'system' ||
-    savedAccounts.some(
-      (account) =>
-        account.id === pinnedAccount || account.email?.toLowerCase() === pinnedAccount.toLowerCase()
-    )
 
   return (
     <>
@@ -88,37 +64,6 @@ export function AntigravityHeadlessModeRows({
         checked={isHeadless}
         disabled={modeSetting.setting.state !== 'ready'}
         onChange={() => void modeSetting.update(isHeadless ? 'orca' : 'headless')}
-      />
-      <SettingsRow
-        label={t('accounts.antigravity.headlessAccount', 'Worker account')}
-        description={t(
-          'accounts.antigravity.headlessAccountDescription',
-          'Every Antigravity worker uses this one account; Orca never switches to another. System is the account signed in to agy (~/.gemini).'
-        )}
-        control={
-          <Select
-            value={pinnedAccount}
-            disabled={accountSetting.setting.state !== 'ready'}
-            onValueChange={(next) => void accountSetting.update(next)}
-          >
-            <SelectTrigger className="h-7 w-56">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="system">
-                {t('accounts.antigravity.headlessAccountSystem', 'System (~/.gemini)')}
-              </SelectItem>
-              {savedAccounts.map((account) => (
-                <SelectItem key={account.id} value={account.id}>
-                  {account.email ?? account.id}
-                </SelectItem>
-              ))}
-              {!pinnedIsKnown ? (
-                <SelectItem value={pinnedAccount}>{pinnedAccount}</SelectItem>
-              ) : null}
-            </SelectContent>
-          </Select>
-        }
       />
       {isHeadless ? (
         <SettingsRow

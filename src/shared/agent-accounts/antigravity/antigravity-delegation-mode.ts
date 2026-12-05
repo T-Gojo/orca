@@ -36,12 +36,9 @@ export function resolveAntigravityDelegationMode(value: unknown): AntigravityDel
   return value === 'headless' ? 'headless' : DEFAULT_ANTIGRAVITY_DELEGATION_MODE
 }
 
-export function resolveAntigravityHeadlessAccount(value: unknown): string {
-  if (typeof value !== 'string') {
-    return DEFAULT_ANTIGRAVITY_HEADLESS_ACCOUNT
-  }
-  const trimmed = value.trim()
-  return trimmed.length > 0 ? trimmed : DEFAULT_ANTIGRAVITY_HEADLESS_ACCOUNT
+/** Fork: Antigravity workers always use the account signed in to agy; a stored choice is ignored (FORK.md §17). */
+export function resolveAntigravityHeadlessAccount(_value: unknown): string {
+  return DEFAULT_ANTIGRAVITY_HEADLESS_ACCOUNT
 }
 
 export function resolveAntigravityHeadlessMaxParallel(value: unknown): number {

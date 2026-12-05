@@ -276,7 +276,7 @@ export function AntigravityAccountsSection({
         {chats && chatRuntime.kind === 'active' ? (
           <AntigravityChatAuthRows owner={owner} onSaved={reread} />
         ) : null}
-        {chats ? <AntigravityHeadlessModeRows owner={owner} state={state} /> : null}
+        {chats ? <AntigravityHeadlessModeRows owner={owner} /> : null}
         <AntigravityAgyAccountRows
           state={state}
           usage={usage}

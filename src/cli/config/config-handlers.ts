@@ -12,10 +12,7 @@ import {
 type ConfigKeySpec = {
   canonical: string
   aliases: readonly string[]
-  settingKey:
-    | 'antigravityDelegationMode'
-    | 'antigravityHeadlessAccount'
-    | 'antigravityHeadlessMaxParallel'
+  settingKey: 'antigravityDelegationMode' | 'antigravityHeadlessMaxParallel'
   parse: (raw: string) => string | number
 }
 
@@ -32,21 +29,6 @@ const CONFIG_KEYS: readonly ConfigKeySpec[] = [
         )
       }
       return raw
-    }
-  },
-  {
-    canonical: 'antigravity.headlessAccount',
-    aliases: ['antigravityHeadlessAccount'],
-    settingKey: 'antigravityHeadlessAccount',
-    parse: (raw) => {
-      const trimmed = raw.trim()
-      if (!trimmed || trimmed.length > 256) {
-        throw new RuntimeClientError(
-          'invalid_argument',
-          'antigravity.headlessAccount must be "system" or a non-empty account id/email.'
-        )
-      }
-      return trimmed
     }
   },
   {
@@ -93,7 +75,6 @@ function readConfigValues(settings: Record<string, unknown>): Record<string, str
   const resolved = resolveAntigravityHeadlessConfig(settings)
   return {
     'antigravity.delegationMode': resolved.delegationMode,
-    'antigravity.headlessAccount': resolved.headlessAccount,
     'antigravity.headlessMaxParallel': resolved.headlessMaxParallel
   }
 }

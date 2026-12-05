@@ -9,12 +9,10 @@ export const CONFIG_COMMAND_SPECS: CommandSpec[] = [
     usage: 'orca config get <key> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'key'],
     positionalArgs: ['key'],
-    notes: [
-      'Supported keys: antigravity.delegationMode, antigravity.headlessAccount, antigravity.headlessMaxParallel.'
-    ],
+    notes: ['Supported keys: antigravity.delegationMode, antigravity.headlessMaxParallel.'],
     examples: [
       'orca config get antigravity.delegationMode',
-      'orca config get antigravity.headlessAccount --json'
+      'orca config get antigravity.headlessMaxParallel --json'
     ]
   },
   {
@@ -25,13 +23,11 @@ export const CONFIG_COMMAND_SPECS: CommandSpec[] = [
     positionalArgs: ['key', 'value'],
     notes: [
       'antigravity.delegationMode: orca (default, a visible agy terminal per worker) or headless (agy -p).',
-      'antigravity.headlessAccount: system (plain ~/.gemini agy login) or a saved vault account id/email.',
       'antigravity.headlessMaxParallel: integer between 1 and 16 (default 2).'
     ],
     examples: [
       'orca config set antigravity.delegationMode headless',
       'orca config set antigravity.delegationMode orca',
-      'orca config set antigravity.headlessAccount system',
       'orca config set antigravity.headlessMaxParallel 2'
     ]
   },

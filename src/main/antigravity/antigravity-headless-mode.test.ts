@@ -51,7 +51,8 @@ describe('Antigravity headless mode switch and direct-token guard', () => {
     expect(isAntigravityHeadlessMode()).toBe(false)
     expect(getAntigravityHeadlessConfig()).toEqual({
       delegationMode: 'orca',
-      headlessAccount: 'acc-1',
+      // A stored account choice is ignored: workers use the signed-in agy login.
+      headlessAccount: 'system',
       headlessMaxParallel: 4
     })
 

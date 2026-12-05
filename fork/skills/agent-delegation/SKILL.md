@@ -63,10 +63,9 @@ Delegate to Antigravity the same way as to any other agent: `ORCA orchestration 
 watch it work. Orchestrate it as usual: wait with `orchestration check --wait`, read it with
 `worker-read`, send follow-ups with `orchestration send --to dispatch:<id>`.
 
-- **One account, the signed-in one.** Every Antigravity worker uses `antigravity.headlessAccount`
-  (default `system` = the account signed in to `agy`), in both modes; there is no account switching.
-  If that account is out of quota, give the task to another agent tier (Kiro, Codex, Claude)
-  instead of another Antigravity account.
+- **One account, the signed-in one.** Every Antigravity worker uses whatever account is signed in
+  to `agy` on that machine, in both modes. There is no account setting and no switching. If that
+  account is out of quota, give the task to another agent tier (Kiro, Codex, Claude).
 - **Never run `agy -p` yourself in a background shell** to stand in for a worker: it prints nothing
   until it finishes, the user cannot watch or take it over, and Orca cannot track it. Always go
   through `worker-start`.
@@ -78,8 +77,7 @@ watch it work. Orchestrate it as usual: wait with `orchestration check --wait`, 
 ### Headless mode (off by default, for small tasks)
 
 `ORCA config set antigravity.delegationMode headless` makes Antigravity workers run as unmodified
-`agy -p ... --output-format json --add-dir <worktree>` calls on one pinned account
-(`antigravity.headlessAccount`, default `"system"`), at most `antigravity.headlessMaxParallel`
+`agy -p ... --output-format json --add-dir <worktree>` calls on the signed-in account, at most `antigravity.headlessMaxParallel`
 (default 2) at once, with no account rotation and no direct OAuth token calls. There is no terminal
 and no live output; `worker_done` still reaches the Run mailbox, and follow-ups resume with
 `--conversation <id>`. If the pinned account is out of quota, route to another agent tier.
@@ -118,9 +116,9 @@ ORCA orchestration worker-start --environment local --worktree current --agent <
 
 - `--account` takes an id or email from `delegation usage`, `system`, or `auto` (the account
   `route` would pick). Kiro workers get a private login for that account, so they run in
-  parallel without changing the login other sessions use. **Antigravity never switches
-  accounts:** omit `--account` (or pass `system`/`auto`) and it uses the account signed in to
-  `agy`; Orca refuses any other Antigravity account.
+  parallel without changing the login other sessions use. **Antigravity has no account
+  choice:** omit `--account` (or pass `system`/`auto`); it always uses the account signed in to
+  `agy`, and Orca refuses any other.
 - `--account` needs an existing workspace (`--worktree current` or an exact one), not
   `new-child`/`new-top-level`.
 - Start independent workers together (up to about 4). Then start ONE background command (in

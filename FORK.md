@@ -643,11 +643,12 @@ Antigravity worker opens in its own visible `agy` terminal, orchestrated like an
 headless `agy -p` run shows nothing until it ends and can't be watched or taken over. A finished worker's tab
 shows upstream's "Finished · closes in m:ss" banner with **Keep open** (`orchestration.workerKeepOpen`): kept,
 neither Orca nor the coordinator may close it (`worker-stop` is refused) and the user continues in it. Headless
-stays available for small tasks (`orca config set antigravity.delegationMode headless`). **No account switching
-(2026-12-06):** in both modes every Antigravity worker uses the one account in `antigravity.headlessAccount`
-(default `system`, the account signed in to `agy`, so no overlay login folder); `delegation route`, the usage brief
-and `worker-start --account` never pick or accept another Antigravity account (`delegation-service.ts`,
-`delegation-advice.ts`). Settings → Accounts → Antigravity shows this as **Worker account** in both modes. The skill now tells
+stays available for small tasks (`orca config set antigravity.delegationMode headless`). **No account choice
+(2026-12-06):** in both modes every Antigravity worker uses whatever account is signed in to `agy` (`system`, so no
+overlay login folder). `resolveAntigravityHeadlessAccount` always returns `system` (a stored
+`antigravityHeadlessAccount` is ignored), the Settings picker and the `orca config` key are gone, and `delegation
+route`, the usage brief and `worker-start --account` never pick or accept another Antigravity account
+(`delegation-service.ts`, `delegation-advice.ts`). The skill now tells
 coordinators to use `worker-start`, never a hand-run `agy -p` background shell. Defaults live in
 `antigravity-delegation-mode.ts`, `default-global-settings.ts` and `host-owned-settings.ts`.
 
@@ -658,7 +659,7 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
 
 - **Settings (`HostOwnedSettings` + `orca config` CLI + Settings UI):**
   - `antigravity.delegationMode` (`antigravityDelegationMode`): `'orca'` (default) | `'headless'`.
-  - `antigravity.headlessAccount` (`antigravityHeadlessAccount`): `'system'` (default, plain `~/.gemini` `agy` login) or one saved vault account id/email.
+  - `antigravityHeadlessAccount`: removed from the CLI and Settings on 2026-12-06; always `system` (the signed-in `agy` login).
   - `antigravity.headlessMaxParallel` (`antigravityHeadlessMaxParallel`): integer `1..16` (default `2`) concurrent `agy -p` runs on the pinned account.
   - CLI: `orca config get|set|list` (`src/cli/specs/config.ts`, `src/cli/config/config-handlers.ts`).
   - Settings UI: `AntigravityHeadlessModeRows.tsx` inside Settings → Accounts → Antigravity.
