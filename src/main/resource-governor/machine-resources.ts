@@ -5,6 +5,7 @@ import type {
   MachineResources
 } from '../../shared/diagnostics/machine-resources-types'
 import type { RuntimeTerminalSummary } from '../../shared/terminal/runtime/runtime-terminal-contracts'
+import { inferTerminalAgents } from './terminal-agent-inference'
 
 // Fork (FORK.md §19): join this machine's memory sample with its terminal list so every paired
 // window can show which terminal or chat holds the RAM, by name, and close it.
@@ -26,16 +27,27 @@ export async function readMachineResources(
     runtime.getMemorySnapshot(),
     runtime.listTerminals(undefined, TERMINAL_LIST_LIMIT).catch(() => ({ terminals: [] }))
   ])
-  return buildMachineResources(snapshot, terminals.terminals, {
-    hostname: hostname(),
-    platform: process.platform
-  })
+  const known = new Set(
+    terminals.terminals.filter((t) => t.agentIdentity && t.ptyId).map((t) => t.ptyId)
+  )
+  const unknownPids = snapshot.worktrees.flatMap((wt) =>
+    wt.sessions.filter((s) => !known.has(s.sessionId)).map((s) => s.pid)
+  )
+  const inferred = unknownPids.length > 0 ? await inferTerminalAgents(unknownPids) : undefined
+  return buildMachineResources(
+    snapshot,
+    terminals.terminals,
+    { hostname: hostname(), platform: process.platform },
+    inferred
+  )
 }
 
 export function buildMachineResources(
   snapshot: MemorySnapshot,
   terminals: readonly RuntimeTerminalSummary[],
-  machine: MachineResources['machine']
+  machine: MachineResources['machine'],
+  /** Agent found running under a terminal's shell, for terminals Orca has no agent record for. */
+  inferredAgents?: ReadonlyMap<number, string | null>
 ): MachineResources {
   const terminalsByPty = new Map<string, RuntimeTerminalSummary>()
   for (const terminal of terminals) {
@@ -50,13 +62,14 @@ export function buildMachineResources(
     const place = { worktreeId: wt.worktreeId, workspace: wt.worktreeName, project: wt.repoName }
     for (const session of wt.sessions) {
       const terminal = terminalsByPty.get(session.sessionId)
+      const agent = terminal?.agentIdentity ?? inferredAgents?.get(session.pid) ?? null
       rows.push({
         kind: 'terminal',
         id: session.sessionId,
         ...(terminal ? { handle: terminal.handle } : {}),
         ...place,
-        title: terminal?.paneTitle || terminal?.title || terminal?.agentIdentity || 'Terminal',
-        agent: terminal?.agentIdentity ?? null,
+        title: terminal?.paneTitle || terminal?.title || agent || 'Terminal',
+        agent,
         memory: session.memory,
         cpu: session.cpu,
         lastOutputAt: terminal?.lastOutputAt ?? null

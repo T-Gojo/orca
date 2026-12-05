@@ -5,6 +5,8 @@ import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import type { MachineResourceRow } from '../../../../../shared/diagnostics/machine-resources-types'
 import { formatCpu, formatMemory } from '../../status-bar/resources/popover/resource-usage-metrics'
+import { AgentIcon } from '../../agent/icons/AgentIcon'
+import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { canCloseRow, isRowActive } from './machine-resource-actions'
 import type { MachineEntry } from './use-machine-resources'
 
@@ -22,6 +24,14 @@ function platformName(platform: string, t: ReturnType<typeof useTranslate>): str
 
 function RowIcon({ row }: { row: MachineResourceRow }): React.JSX.Element {
   const cls = 'size-3.5 shrink-0 text-muted-foreground'
+  // The CLI's own logo (Claude Code, Codex, Antigravity, Kiro, …); plain shells keep the terminal glyph.
+  if (row.kind !== 'other-agents' && (isTuiAgent(row.agent) || row.agent === 'dsb')) {
+    return (
+      <span className="flex size-3.5 shrink-0 items-center justify-center">
+        <AgentIcon agent={row.agent} size={14} />
+      </span>
+    )
+  }
   if (row.kind === 'chat') {
     return <MessagesSquare aria-hidden="true" className={cls} />
   }
