@@ -207,7 +207,11 @@ export const BackgroundTaskCard = React.memo(function BackgroundTaskCard({
   // Why a terminal tab: following the real log like the CLI does costs no extra renderer UI.
   const handleReveal = (): void => {
     if (canFollowLog && item.outputPath && logWorktreeId) {
-      openBackgroundTaskLogTerminal({ worktreeId: logWorktreeId, outputPath: item.outputPath })
+      openBackgroundTaskLogTerminal({
+        worktreeId: logWorktreeId,
+        outputPath: item.outputPath,
+        header: { title: item.activityLine ?? item.title, pid: item.pid, cwd: item.cwd }
+      })
     } else if (item.revealTarget) {
       revealDashboardAgent(item.revealTarget)
     }

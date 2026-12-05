@@ -516,6 +516,10 @@ Adds a **Background Tasks** right-sidebar panel (`'background-tasks'`) scoped by
 - **ETA estimation heuristics (`background-task-eta.ts` + `background-task-eta.test.ts`):**
   - Every estimate is explicitly labeled (`~Xm left (est.)`, `+Xm past ~Ym (est.)`, `Waiting on input`, `Stalled? (est.)`) and never renders `0s left` or negative values.
   - Precedence: terminal `done`/`failed` → `waiting`/`blocked` → **live shell step/percent velocity pacing (`basis: 'steps'`, e.g. Ninja `[2450/4900]` → exact linear remaining ETA)** → stale heartbeat (`>120s` without background wait) → command-class duration priors (`basis: 'command'`: 20m heavy native/Gradle/Ninja builds, 8m media renders, 4m standard builds, 3m test suites, 90s general shell) → subagent completion-ratio pacing → per-pane `stateHistory` median → DB `agentPrior` / `globalPrior` → conservative per-agent defaults.
+- **Click to follow the log:** a shell card opens a terminal tab running `tail -n 200 -F <task>.output`
+  (`Get-Content -Wait` on Windows; `background-task-log-terminal.ts`). The tab first prints the task's command,
+  PID and folder, and "No output yet" while the log is empty: a quiet command such as `sleep` writes nothing until it
+  ends, which made the tab look like the wrong terminal.
 - **Files:** `src/shared/delegation/background-tasks-types.ts`, `src/main/delegation/background-tasks-query.ts`,
   `src/main/delegation/session-background-shells.ts`, `src/main/delegation/claude-background-shell-logs.ts`,
   `src/renderer/src/components/right-sidebar/background-tasks/background-task-eta.ts` (+ `background-task-eta-priors.ts`, `background-task-eta.test.ts`),
