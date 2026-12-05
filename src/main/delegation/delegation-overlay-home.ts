@@ -86,8 +86,18 @@ export async function mirrorDirectoryExcept(
         ) {
           continue
         }
+        // Why: the profile root holds registry hives (NTUSER.DAT, ntuser.dat.LOG1, ...) that Windows
+        // keeps locked while the user is signed in; a worker never needs them, and one locked file
+        // must not stop the whole home from being prepared.
+        if (isWindowsRegistryHive(name)) {
+          continue
+        }
         await rm(link, { force: true })
-        await copyFile(target, link)
+        await copyFile(target, link).catch((error: NodeJS.ErrnoException) => {
+          if (!LOCKED_FILE_CODES.has(error.code ?? '')) {
+            throw error
+          }
+        })
       }
       continue
     }
@@ -97,6 +107,13 @@ export async function mirrorDirectoryExcept(
     await rm(link, { force: true })
     await symlink(target, link)
   }
+}
+
+const LOCKED_FILE_CODES = new Set(['EBUSY', 'EPERM', 'EACCES'])
+
+/** Windows registry hive files and their logs in a profile folder (NTUSER.DAT, ntuser.ini, ...). */
+export function isWindowsRegistryHive(name: string): boolean {
+  return /^(ntuser|usrclass)\./i.test(name)
 }
 
 /** Copies a SQLite database with its write-ahead log so the copy opens consistent. */

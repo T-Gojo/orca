@@ -791,6 +791,10 @@ Everything here is run from the Mac over `ssh Prasanna@192.168.1.167` (the check
 - **Mac install (quit → install → relaunch):** `config/scripts/fork.sh build`, then (with the owner's OK)
   `osascript -e 'tell application "Orca" to quit'`, wait until `/Applications/Orca.app/Contents/MacOS/Orca` has
   exited, `config/scripts/fork.sh install`, and `open -g /Applications/Orca.app` (opens without taking focus).
+- **Per-account login folders on Windows:** each Antigravity/Kiro account worker gets an overlay home mirroring
+  `%USERPROFILE%` (`delegation-overlay-home.ts`). Files are copied there (file symlinks need Developer Mode); the
+  registry hives (`NTUSER.DAT`, `ntuser.dat.LOG*`, `UsrClass.dat`) are skipped and any locked file is passed over,
+  since one locked hive used to stop every account's worker from starting (fixed 2026-12-06).
 - **Pairing:** Orca's runtime listens on 6768 (firewall rule "Orca runtime 6768", Private profile). The Mac's saved
   environment is `windows-pc` (`ws://192.168.1.167:6768`); the PC's is `mac` (`ws://192.168.1.132:6768`). Check with
   `orca terminal list --environment windows-pc` on the Mac.
