@@ -690,7 +690,8 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
   - **CLI logos:** each terminal/chat row shows its agent's own logo (`AgentIcon`: Claude Code, Codex, Antigravity,
     Kiro, …) instead of the terminal glyph; plain shells keep it. A terminal with no agent record (orphaned or
     hand-started) gets its agent from the processes under its shell (`terminal-agent-inference.ts`: one process sweep
-    at most every 30 s, each answer kept 60 s).
+    at most every 30 s, each answer kept 60 s). Claude Code's native binary is named for its version
+    (`…/claude/versions/2.1.337`), so a version-named process is matched by its launch name or folder.
   - **Files:** `src/main/resource-governor/machine-resources.ts`, `terminal-agent-inference.ts`,
     `src/main/runtime/rpc/methods/host-management/machine-resource-methods.ts`,
     `src/shared/diagnostics/machine-resources-types.ts`, `src/shared/rpc-contract/machine-resources-params.ts`,

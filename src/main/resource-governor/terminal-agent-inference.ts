@@ -1,3 +1,5 @@
+import { readlink } from 'node:fs/promises'
+import { runProcess } from '@orca/process-host'
 import { enumerateHostProcesses } from '../memory/host-process-index'
 import { collectSubtree, type ProcIndex } from '../memory/process-index'
 import { recognizeAgentProcess } from '../../shared/agent-status/process/agent-process-recognition'
@@ -15,9 +17,44 @@ type Answer = { agent: TerminalAgent | null; at: number }
 const answers = new Map<number, Answer>()
 let lastSweepAt = 0
 
-export function agentUnderShell(index: ProcIndex, shellPid: number): TerminalAgent | null {
+// Native installs run a binary named for its version (`…/claude/versions/2.1.337`); its folder names the agent.
+const VERSION_NAME_RE = /^\d+(?:\.\d+)+/
+const VERSIONED_PATH_RE = /(?:^|\/)([^/]+)\/versions\/\d[^/]*$/
+
+async function executablePath(pid: number): Promise<string | undefined> {
+  if (process.platform === 'linux') {
+    return readlink(`/proc/${pid}/exe`).catch(() => undefined)
+  }
+  if (process.platform !== 'darwin') {
+    return undefined
+  }
+  const result = await runProcess({
+    program: 'ps',
+    args: ['-o', 'comm=', '-p', String(pid)],
+    timeoutMs: 2_000
+  }).catch(() => null)
+  return result?.code === 0 ? result.stdout.trim() : undefined
+}
+
+export async function agentUnderShell(
+  index: ProcIndex,
+  shellPid: number
+): Promise<TerminalAgent | null> {
+  const versioned: number[] = []
   for (const pid of collectSubtree(index, shellPid)) {
-    const hit = recognizeAgentProcess(index.byPid.get(pid)?.name)
+    const name = index.byPid.get(pid)?.name
+    const hit = recognizeAgentProcess(name)
+    if (hit) {
+      return hit.agent
+    }
+    if (name && VERSION_NAME_RE.test(name)) {
+      versioned.push(pid)
+    }
+  }
+  for (const pid of versioned) {
+    // Linux gives the binary's path; macOS gives the name it was launched as (`claude`).
+    const path = (await executablePath(pid)) ?? ''
+    const hit = recognizeAgentProcess(VERSIONED_PATH_RE.exec(path)?.[1] ?? path)
     if (hit) {
       return hit.agent
     }
@@ -47,7 +84,7 @@ export async function inferTerminalAgents(
     )
     if (index) {
       for (const pid of stale) {
-        answers.set(pid, { agent: agentUnderShell(index, pid), at: now })
+        answers.set(pid, { agent: await agentUnderShell(index, pid), at: now })
       }
     }
   }
