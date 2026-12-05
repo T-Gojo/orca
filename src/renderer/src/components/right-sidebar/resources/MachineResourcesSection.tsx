@@ -8,6 +8,7 @@ import { formatCpu, formatMemory } from '../../status-bar/resources/popover/reso
 import { AgentIcon } from '../../agent/icons/AgentIcon'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { canCloseRow, isRowActive } from './machine-resource-actions'
+import { canOpenRow, openRow } from './machine-resource-navigation'
 import type { MachineEntry } from './use-machine-resources'
 
 // Fork (FORK.md §19): one machine's RAM, then what holds it, largest first.
@@ -143,8 +144,37 @@ export function MachineResourcesSection({
             const rowKey = `${entry.key}:${row.kind}:${row.id}`
             const busy = pending.has(rowKey)
             const where = [row.project, row.workspace].filter(Boolean).join(' › ')
+            const openable = canOpenRow(row)
             return (
-              <li key={rowKey} className="group flex items-center gap-2 py-1 text-xs">
+              <li
+                key={rowKey}
+                role={openable ? 'button' : undefined}
+                tabIndex={openable ? 0 : undefined}
+                title={
+                  openable
+                    ? t('rightSidebar.resources.open', 'Open {{name}}', { name: row.title })
+                    : undefined
+                }
+                onClick={openable ? () => openRow(row, entry.target) : undefined}
+                onKeyDown={
+                  openable
+                    ? (event) => {
+                        if (
+                          event.target === event.currentTarget &&
+                          (event.key === 'Enter' || event.key === ' ')
+                        ) {
+                          event.preventDefault()
+                          openRow(row, entry.target)
+                        }
+                      }
+                    : undefined
+                }
+                className={cn(
+                  'group -mx-1 flex items-center gap-2 rounded-md px-1 py-1 text-xs',
+                  openable &&
+                    'cursor-pointer hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+                )}
+              >
                 <RowIcon row={row} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
@@ -173,7 +203,14 @@ export function MachineResourcesSection({
                   {stillWorking.has(rowKey) && (
                     <div className="flex items-center gap-1 pl-3 text-[11px] text-status-warning-text">
                       {t('rightSidebar.resources.stillWorking', 'Still working.')}
-                      <Button variant="ghost" size="inline" onClick={() => onForceStop(entry, row)}>
+                      <Button
+                        variant="ghost"
+                        size="inline"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onForceStop(entry, row)
+                        }}
+                      >
                         {t('rightSidebar.resources.forceStop', 'Stop it now')}
                       </Button>
                     </div>
@@ -193,7 +230,10 @@ export function MachineResourcesSection({
                       aria-label={t('rightSidebar.resources.close', 'Close {{name}}', {
                         name: row.title
                       })}
-                      onClick={() => onClose(entry, row, active)}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        onClose(entry, row, active)
+                      }}
                     >
                       <X />
                     </Button>

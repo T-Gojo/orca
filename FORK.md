@@ -691,6 +691,10 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
   - Working rows ask for confirmation first. Verified 2026-12-05 on macOS: a 600 MB terminal closed and its process
     exited; a Claude chat released and used memory fell 1.2 GB.
   - Paired machines get the full picture (`resources.machine`), unlike `diagnostics.memory`'s terminals-only reply.
+  - **Click a row to open it:** a terminal row activates its workspace, tab and split pane (pty → tab via
+    `resolveTerminalTabIdForPtyId`, then upstream's `navigateResourceSessionToTab`); a chat row opens through upstream's
+    `openResourceChat`. A terminal with no tab (orphaned) opens its workspace. Paired-machine rows pass the
+    environment's `runtime:` host id. `machine-resource-navigation.ts`.
   - **CLI logos:** each terminal/chat row shows its agent's own logo (`AgentIcon`: Claude Code, Codex, Antigravity,
     Kiro, …) instead of the terminal glyph; plain shells keep it. A terminal with no agent record (orphaned or
     hand-started) gets its agent from the processes under its shell (`terminal-agent-inference.ts`: one process sweep
@@ -700,7 +704,8 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
     `src/main/runtime/rpc/methods/host-management/machine-resource-methods.ts`,
     `src/shared/diagnostics/machine-resources-types.ts`, `src/shared/rpc-contract/machine-resources-params.ts`,
     `src/renderer/src/components/right-sidebar/resources/*` (`ResourcesSidebarPanel.tsx`,
-    `MachineResourcesSection.tsx`, `use-machine-resources.ts`, `machine-resource-actions.ts`).
+    `MachineResourcesSection.tsx`, `use-machine-resources.ts`, `machine-resource-actions.ts`,
+    `machine-resource-navigation.ts`).
   - **Hooks into:** `rpc-method-registry.ts` (appended `MACHINE_RESOURCE_METHODS`), regenerated
     `rpc-params-catalog.generated.ts`, `STATIC_RIGHT_SIDEBAR_TABS`, `right-sidebar-route.ts`,
     `ui-selection-normalization.ts`, `right-sidebar-default-activity-items.ts` (+ `activity-bar-arrangement.test.ts`),

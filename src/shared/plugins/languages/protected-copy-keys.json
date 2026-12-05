@@ -1565,6 +1565,7 @@
     "rightSidebar.resources.loading",
     "rightSidebar.resources.none",
     "rightSidebar.resources.noneActive",
+    "rightSidebar.resources.open",
     "rightSidebar.resources.orcaApp",
     "rightSidebar.resources.platformLinux",
     "rightSidebar.resources.platformMac",
