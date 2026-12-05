@@ -63,6 +63,10 @@ Delegate to Antigravity the same way as to any other agent: `ORCA orchestration 
 watch it work. Orchestrate it as usual: wait with `orchestration check --wait`, read it with
 `worker-read`, send follow-ups with `orchestration send --to dispatch:<id>`.
 
+- **One account, the signed-in one.** Every Antigravity worker uses `antigravity.headlessAccount`
+  (default `system` = the account signed in to `agy`), in both modes; there is no account switching.
+  If that account is out of quota, give the task to another agent tier (Kiro, Codex, Claude)
+  instead of another Antigravity account.
 - **Never run `agy -p` yourself in a background shell** to stand in for a worker: it prints nothing
   until it finishes, the user cannot watch or take it over, and Orca cannot track it. Always go
   through `worker-start`.
@@ -113,8 +117,10 @@ ORCA orchestration worker-start --environment local --worktree current --agent <
 ```
 
 - `--account` takes an id or email from `delegation usage`, `system`, or `auto` (the account
-  `route` would pick). Antigravity and Kiro workers get a private login for that
-  account, so they run in parallel without changing the login other sessions use.
+  `route` would pick). Kiro workers get a private login for that account, so they run in
+  parallel without changing the login other sessions use. **Antigravity never switches
+  accounts:** omit `--account` (or pass `system`/`auto`) and it uses the account signed in to
+  `agy`; Orca refuses any other Antigravity account.
 - `--account` needs an existing workspace (`--worktree current` or an exact one), not
   `new-child`/`new-top-level`.
 - Start independent workers together (up to about 4). Then start ONE background command (in

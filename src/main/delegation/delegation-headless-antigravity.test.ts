@@ -176,7 +176,7 @@ describe('Antigravity headless-only delegation routing and brief', () => {
       { delegationMode: 'headless', headlessAccount: 'system', headlessMaxParallel: 2 }
     )
     expect(headlessBrief.advice).toContain(
-      'antigravity: headless-only (pinned: system), no rotation'
+      'antigravity: headless agy -p (pinned: system), no account switching'
     )
 
     const orcaBrief = buildDelegationAdvice(
@@ -186,6 +186,8 @@ describe('Antigravity headless-only delegation routing and brief', () => {
       NOW,
       { delegationMode: 'orca', headlessAccount: 'system', headlessMaxParallel: 2 }
     )
-    expect(orcaBrief.advice).toContain('antigravity: orca mode')
+    expect(orcaBrief.advice).toContain(
+      'antigravity: visible terminal worker (pinned: system), no account switching'
+    )
   })
 })

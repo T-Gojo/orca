@@ -108,9 +108,8 @@ export async function readDelegationUsage(
       mistralSystemLogin: mistralUsage.systemLogin,
       openCode: openCodeUsage.accounts,
       openCodeSystemLogin: openCodeUsage.systemLogin,
-      ...(agyConfig.delegationMode === 'headless'
-        ? { antigravityHeadless: { pinnedAccount: agyConfig.headlessAccount } }
-        : {}),
+      // Fork: Antigravity never switches accounts, in either mode (FORK.md §17).
+      antigravityHeadless: { pinnedAccount: agyConfig.headlessAccount },
       maxUsedPercent: preferences.maxUsedPercent
     }),
     readAt: Date.now()
@@ -148,9 +147,7 @@ export async function routeDelegationTask(
   const agyConfig = getAntigravityHeadlessConfig()
   return routeDelegation(preferences, usage, {
     ...request,
-    ...(agyConfig.delegationMode === 'headless'
-      ? { antigravityHeadless: { pinnedAccount: agyConfig.headlessAccount } }
-      : {})
+    antigravityHeadless: { pinnedAccount: agyConfig.headlessAccount }
   })
 }
 
@@ -167,13 +164,13 @@ export async function resolveDelegationAccount(
     )
   }
   const agyConfig = getAntigravityHeadlessConfig()
-  if (agent === 'antigravity' && agyConfig.delegationMode === 'headless') {
+  if (agent === 'antigravity') {
     const { usage } = await readDelegationUsage(runtime, { refresh: reference === 'auto' })
     const pinned = usage.find((entry) => entry.agent === 'antigravity')
     if (!pinned || (!pinned.available && reference === 'auto')) {
       throw new Error(
         pinned?.error ??
-          `Antigravity is in headless-only mode (pinned: ${agyConfig.headlessAccount}), and that account is unavailable or at its quota limit; route to another agent tier instead.`
+          `Antigravity uses one account only (pinned: ${agyConfig.headlessAccount}), and it is unavailable or at its quota limit; route to another agent tier instead.`
       )
     }
     const pinnedLabel = pinned.label ?? pinned.accountId ?? 'system'
@@ -184,7 +181,7 @@ export async function resolveDelegationAccount(
       pinned.label?.toLowerCase() === reference.toLowerCase()
     if (!matchesReference) {
       throw new Error(
-        `Antigravity is in headless-only mode (pinned: ${pinnedLabel}), no rotation. Requested account "${reference}" is blocked; update antigravity.headlessAccount or switch antigravity.delegationMode to "orca".`
+        `Antigravity uses one account only (pinned: ${pinnedLabel}), no switching. Requested account "${reference}" is blocked; change antigravity.headlessAccount to use another.`
       )
     }
     if (pinned.error && !pinned.available) {

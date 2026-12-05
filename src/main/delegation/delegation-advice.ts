@@ -119,9 +119,11 @@ function antigravityModeLine(config: AntigravityHeadlessConfig | undefined): str
   }
   return config.delegationMode === 'headless'
     ? [
-        `antigravity: headless-only (pinned: ${config.headlessAccount}), no rotation (max ${config.headlessMaxParallel} parallel)`
+        `antigravity: headless agy -p (pinned: ${config.headlessAccount}), no account switching (max ${config.headlessMaxParallel} parallel)`
       ]
-    : ['antigravity: orca mode (multi-account)']
+    : [
+        `antigravity: visible terminal worker (pinned: ${config.headlessAccount}), no account switching`
+      ]
 }
 
 /**
@@ -148,10 +150,9 @@ export function buildDelegationAdvice(
   const ownKey = mine ? delegationAccountKey(mine) : null
   const workers = usage.filter((entry) => delegationAccountKey(entry) !== ownKey)
   const { line, pressed, critical } = selfLine(mine, now, ownUsedPercent)
-  const agyHeadless =
-    antigravityConfig?.delegationMode === 'headless'
-      ? { pinnedAccount: antigravityConfig.headlessAccount }
-      : undefined
+  const agyHeadless = antigravityConfig
+    ? { pinnedAccount: antigravityConfig.headlessAccount }
+    : undefined
   const best = (tier: 'light' | 'strong') => {
     const result = routeDelegation(preferences, workers, {
       tier,

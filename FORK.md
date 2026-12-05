@@ -643,7 +643,11 @@ Antigravity worker opens in its own visible `agy` terminal, orchestrated like an
 headless `agy -p` run shows nothing until it ends and can't be watched or taken over. A finished worker's tab
 shows upstream's "Finished · closes in m:ss" banner with **Keep open** (`orchestration.workerKeepOpen`): kept,
 neither Orca nor the coordinator may close it (`worker-stop` is refused) and the user continues in it. Headless
-stays available for small tasks (`orca config set antigravity.delegationMode headless`). The skill now tells
+stays available for small tasks (`orca config set antigravity.delegationMode headless`). **No account switching
+(2026-12-06):** in both modes every Antigravity worker uses the one account in `antigravity.headlessAccount`
+(default `system`, the account signed in to `agy`, so no overlay login folder); `delegation route`, the usage brief
+and `worker-start --account` never pick or accept another Antigravity account (`delegation-service.ts`,
+`delegation-advice.ts`). Settings → Accounts → Antigravity shows this as **Worker account** in both modes. The skill now tells
 coordinators to use `worker-start`, never a hand-run `agy -p` background shell. Defaults live in
 `antigravity-delegation-mode.ts`, `default-global-settings.ts` and `host-owned-settings.ts`.
 

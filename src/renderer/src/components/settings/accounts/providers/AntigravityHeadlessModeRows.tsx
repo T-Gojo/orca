@@ -89,68 +89,66 @@ export function AntigravityHeadlessModeRows({
         disabled={modeSetting.setting.state !== 'ready'}
         onChange={() => void modeSetting.update(isHeadless ? 'orca' : 'headless')}
       />
+      <SettingsRow
+        label={t('accounts.antigravity.headlessAccount', 'Worker account')}
+        description={t(
+          'accounts.antigravity.headlessAccountDescription',
+          'Every Antigravity worker uses this one account; Orca never switches to another. System is the account signed in to agy (~/.gemini).'
+        )}
+        control={
+          <Select
+            value={pinnedAccount}
+            disabled={accountSetting.setting.state !== 'ready'}
+            onValueChange={(next) => void accountSetting.update(next)}
+          >
+            <SelectTrigger className="h-7 w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="system">
+                {t('accounts.antigravity.headlessAccountSystem', 'System (~/.gemini)')}
+              </SelectItem>
+              {savedAccounts.map((account) => (
+                <SelectItem key={account.id} value={account.id}>
+                  {account.email ?? account.id}
+                </SelectItem>
+              ))}
+              {!pinnedIsKnown ? (
+                <SelectItem value={pinnedAccount}>{pinnedAccount}</SelectItem>
+              ) : null}
+            </SelectContent>
+          </Select>
+        }
+      />
       {isHeadless ? (
-        <>
-          <SettingsRow
-            label={t('accounts.antigravity.headlessAccount', 'Pinned headless account')}
-            description={t(
-              'accounts.antigravity.headlessAccountDescription',
-              'Only this account is used for headless agy -p runs and quota probes. System uses plain agy in ~/.gemini.'
-            )}
-            control={
-              <Select
-                value={pinnedAccount}
-                disabled={accountSetting.setting.state !== 'ready'}
-                onValueChange={(next) => void accountSetting.update(next)}
-              >
-                <SelectTrigger className="h-7 w-56">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="system">
-                    {t('accounts.antigravity.headlessAccountSystem', 'System (~/.gemini)')}
+        <SettingsRow
+          label={t('accounts.antigravity.headlessMaxParallel', 'Max parallel headless runs')}
+          description={t(
+            'accounts.antigravity.headlessMaxParallelDescription',
+            'Maximum concurrent agy -p processes allowed on the pinned account.'
+          )}
+          control={
+            <Select
+              value={String(maxParallel)}
+              disabled={parallelSetting.setting.state !== 'ready'}
+              onValueChange={(next) => void parallelSetting.update(Number.parseInt(next, 10))}
+            >
+              <SelectTrigger className="h-7 w-24">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MAX_PARALLEL_OPTIONS.map((count) => (
+                  <SelectItem key={count} value={String(count)}>
+                    {count}
                   </SelectItem>
-                  {savedAccounts.map((account) => (
-                    <SelectItem key={account.id} value={account.id}>
-                      {account.email ?? account.id}
-                    </SelectItem>
-                  ))}
-                  {!pinnedIsKnown ? (
-                    <SelectItem value={pinnedAccount}>{pinnedAccount}</SelectItem>
-                  ) : null}
-                </SelectContent>
-              </Select>
-            }
-          />
-          <SettingsRow
-            label={t('accounts.antigravity.headlessMaxParallel', 'Max parallel headless runs')}
-            description={t(
-              'accounts.antigravity.headlessMaxParallelDescription',
-              'Maximum concurrent agy -p processes allowed on the pinned account.'
-            )}
-            control={
-              <Select
-                value={String(maxParallel)}
-                disabled={parallelSetting.setting.state !== 'ready'}
-                onValueChange={(next) => void parallelSetting.update(Number.parseInt(next, 10))}
-              >
-                <SelectTrigger className="h-7 w-24">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MAX_PARALLEL_OPTIONS.map((count) => (
-                    <SelectItem key={count} value={String(count)}>
-                      {count}
-                    </SelectItem>
-                  ))}
-                  {!MAX_PARALLEL_OPTIONS.some((count) => count === maxParallel) ? (
-                    <SelectItem value={String(maxParallel)}>{maxParallel}</SelectItem>
-                  ) : null}
-                </SelectContent>
-              </Select>
-            }
-          />
-        </>
+                ))}
+                {!MAX_PARALLEL_OPTIONS.some((count) => count === maxParallel) ? (
+                  <SelectItem value={String(maxParallel)}>{maxParallel}</SelectItem>
+                ) : null}
+              </SelectContent>
+            </Select>
+          }
+        />
       ) : null}
     </>
   )

@@ -25654,8 +25654,8 @@
       "headlessMode": "Headless-only mode (agy -p)",
       "headlessModeUnsupported": "Update Orca on {{host}} to configure Antigravity headless mode.",
       "headlessModeDescription": "Off by default: each Antigravity worker gets its own visible agy terminal. Turn on to run workers as unmodified agy -p calls on one pinned account (no live output until each finishes), for small tasks.",
-      "headlessAccount": "Pinned headless account",
-      "headlessAccountDescription": "Only this account is used for headless agy -p runs and quota probes. System uses plain agy in ~/.gemini.",
+      "headlessAccount": "Worker account",
+      "headlessAccountDescription": "Every Antigravity worker uses this one account; Orca never switches to another. System is the account signed in to agy (~/.gemini).",
       "headlessAccountSystem": "System (~/.gemini)",
       "headlessMaxParallel": "Max parallel headless runs",
       "headlessMaxParallelDescription": "Maximum concurrent agy -p processes allowed on the pinned account."
