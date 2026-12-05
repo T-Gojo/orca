@@ -122,7 +122,8 @@ function installWindowsTask(proxy, args) {
   const log = path.join(HOME, '.config', 'orca-mcp-gateway', 'gateway.log')
   const ps = (v) => `'${String(v).replace(/'/g, "''")}'`
   const cmdLine = `/c ""${proxy}" ${args.join(' ')} > "${log}" 2>&1"`
-  const user = `${process.env.USERDOMAIN ?? os.hostname()}\\${os.userInfo().username}`
+  // A local account: SSH sessions report USERDOMAIN=WORKGROUP, which doesn't resolve.
+  const user = os.userInfo().username
   powershell(
     [
       `$a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument ${ps(cmdLine)} -WorkingDirectory ${ps(HOME)}`,
@@ -226,9 +227,9 @@ function install() {
     GATEWAY_SERVERS_FILE,
     ...(IS_WINDOWS ? [] : ['--allowed-host', PUBLIC_HOST])
   ]
-  writePrivate(serviceMarker(HOME), `${IS_WINDOWS ? WINDOWS_TASK : GATEWAY_LABEL}\n`)
   if (IS_WINDOWS) {
     installWindowsTask(proxy, args)
+    writePrivate(serviceMarker(HOME), `${WINDOWS_TASK}\n`)
     reportInstalled(defs)
     return
   }
@@ -241,6 +242,7 @@ function install() {
     })
   )
   reloadAgent(GATEWAY_LABEL, plist)
+  writePrivate(serviceMarker(HOME), `${GATEWAY_LABEL}\n`)
   reportInstalled(defs)
 }
 

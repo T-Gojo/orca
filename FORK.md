@@ -704,23 +704,68 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
   and command-line launches on macOS); a macOS Dock/Finder launch arrives as `activate` and is not handled.
   - **Files:** `src/main/window/activation/background-launch-handover.ts`; **hooks into** `single-instance-lock.ts`.
 
-### 20. Shared MCP gateway (one copy per server) and me-mcp-mac.tp9.top
+### 20. Shared MCP gateway (one copy per server) on the Mac and the Windows PC, public subset on tp9
 
 - **Why:** each agent session started its own copy of every stdio MCP server (≈25 processes, 0.8–1.5 GB per
-  Claude Code session). Measured 2026-12-06: 14 shareable servers ran as 155 processes / 5.46 GB; the gateway
-  serves them to every tool with 22 processes / 814 MB.
-- **Gateway:** `fork/scripts/mcp-gateway.mjs install` writes `~/.config/orca-mcp-gateway/servers.json` (0600) from
-  the stdio entries in `~/.claude.json` for the `SHARED` list and runs `mcp-proxy` (PyPI, `uv tool install mcp-proxy`)
-  as LaunchAgent `com.thunder.mcp-gateway` on `127.0.0.1:5697`: `/servers/<name>/mcp`, one child per server shared by
-  every client. Per-session servers stay stdio (background-computer-use, chrome-devtools, rea, serena, threejs).
-- **CLI configs:** `fork/scripts/install-browser-use-mcp.mjs` (`fork.sh mcp`) rewrites each gateway server to its URL
-  in Claude Code (+ Orca profiles), Codex, Kiro, Antigravity, Gemini, Vibe and OpenCode, only where the tool already
-  lists it. `ORCA_MCP_GATEWAY=0 fork.sh mcp` writes the stdio commands back; `mcp-gateway.mjs uninstall` stops it.
-- **Public subset:** `mcp-gateway.mjs tunnel` creates the Access app "MCP gateway (Mac)" (managed OAuth, dynamic
-  client registration, owner-only policy), tunnel `mcp-mac` whose ingress forwards only `PUBLIC` servers' paths with
-  the Access JWT required, and `me-mcp-mac.tp9.top`. For ChatGPT, Le Chat, Claude.ai and remote CLIs. Nothing that runs
-  code on the Mac/PC or changes accounts is public (pc-agent, orca-hermes, blender, linkedin/naukri stay local).
-- **Runbook, security notes and client setup:** `rapidOrangeCom/tp9/MCP-GATEWAY.md`.
+  Claude Code session). Measured 2026-12-06 on the Mac: 14 shareable servers ran as 155 processes / 5.46 GB; the
+  gateway serves them to every tool with 22 processes / 814 MB. Sessions opened before the switch keep their own
+  copies until restarted.
+- **Gateway:** `node fork/scripts/mcp-gateway.mjs install` writes `~/.config/orca-mcp-gateway/servers.json` (0600)
+  from the stdio entries in `~/.claude.json` for the `SHARED` names that machine has, and runs `mcp-proxy` (PyPI,
+  `uv tool install mcp-proxy`) on `127.0.0.1:5697`: `/servers/<name>/mcp`, one child per server shared by every
+  client. It writes `~/.config/orca-mcp-gateway/service` once the service runs; the CLI installer switches configs
+  only while that marker exists.
+  - Mac: LaunchAgent `com.thunder.mcp-gateway`, log `~/Library/Logs/mcp-gateway.log`. 14 servers.
+  - Windows PC: scheduled task `OrcaMcpGateway` (S4U, not elevated, no window, at logon, restarts on failure), log
+    `%USERPROFILE%\.config\orca-mcp-gateway\gateway.log`. 8 servers (gflow, mac-agent, flow-music, flow-direct,
+    kaggle-blender, colab-gpu, blender-mcp, orca-hermes). Local only; the PC's `mcp-proxy` must be installed as the
+    user (see §21: elevated SSH can't run uv's Python).
+  - Per-session servers stay stdio: background-computer-use, chrome-devtools, rea, serena, threejs-devtools, and on
+    the PC a11y, kiln, node_repl.
+- **CLI configs:** `fork/scripts/install-browser-use-mcp.mjs` (`fork.sh mcp` on the Mac; `node
+  fork\scripts\install-browser-use-mcp.mjs --gateway-only` on the PC) rewrites each gateway server to its URL in Claude
+  Code (+ Orca Claude profiles), Codex, Kiro, Antigravity, Gemini, Vibe and OpenCode, only where the tool already lists
+  it, and never creates a config for a tool the machine lacks. Writers live in `fork/scripts/mcp-config-writers.mjs`.
+  Orca's Codex account homes (`codex-accounts/*/home/config.toml`) are copied from `~/.codex/config.toml` by Orca itself
+  each time it launches Codex with that account (verified on the Mac 2026-12-06).
+- **Undo:** `ORCA_MCP_GATEWAY=0` with the installer writes the stdio commands back (with their `env`);
+  `mcp-gateway.mjs uninstall` stops the service and removes the marker. Config backups:
+  `~/.config/orca-mcp-gateway/backup-*` on each machine.
+- **Public subset (Mac only):** `mcp-gateway.mjs tunnel` creates the Access app "MCP gateway (Mac)" (managed OAuth,
+  dynamic client registration, owner-only policy), tunnel `mcp-mac` whose ingress forwards only `PUBLIC` servers'
+  paths with the Access JWT required, and `me-mcp-mac.tp9.top`. For ChatGPT, Le Chat, Claude.ai and remote CLIs.
+  Nothing that runs code on the Mac/PC or changes accounts is public (pc-agent, orca-hermes, blender, linkedin/naukri
+  stay local).
+- **Runbook, security notes, client setup and verification log:** `rapidOrangeCom/tp9/MCP-GATEWAY.md`.
+
+### 21. Windows PC (DESKTOP-26MMIGB) runbook: build, launch, gateway, verification
+
+Everything here is run from the Mac over `ssh Prasanna@192.168.1.167` (the checkout is
+`C:\Users\Prasanna\Desktop\MainCodeBase\orca`).
+
+- **SSH is elevated admin in session 0.** `pnpm install`, `uv tool install` and uv-managed Python fail there with
+  os error 448 ("untrusted mount point") on their junctions. Run those as the user through a one-off scheduled task:
+  `New-ScheduledTaskPrincipal -UserId Prasanna -LogonType Interactive -RunLevel Limited`, action
+  `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File <script>.ps1`, write output to a log file,
+  wait for a `DONE` line, then `Unregister-ScheduledTask`. Plain `node`, `git` and file edits work over SSH directly.
+- **Build:** `git pull --ff-only origin main`, then (as the user) `pnpm install --frozen-lockfile` and `pnpm run build`.
+  Packaging (`pnpm run ensure:electron-runtime` + `pnpm exec electron-builder --config
+  config/electron-builder.config.cjs --dir`) fails with EBUSY while anything runs from `dist\win-unpacked`, so stop
+  Orca's processes there first (ask the owner before quitting Orca). The daemon in
+  `%LOCALAPPDATA%\Orca\daemon-host-profiles` keeps terminals alive across the restart; leave it running.
+- **Launch:** the same user task with `Start-Process dist\win-unpacked\Orca.exe`. Never launch it from SSH or with
+  `ORCA_BACKGROUND_LAUNCH=1` (a hidden copy would hold the single-instance lock; §19's handover fixes later launches).
+- **Pairing:** Orca's runtime listens on 6768 (firewall rule "Orca runtime 6768", Private profile). The Mac's saved
+  environment is `windows-pc` (`ws://192.168.1.167:6768`); the PC's is `mac` (`ws://192.168.1.132:6768`). Check with
+  `orca terminal list --environment windows-pc` on the Mac.
+- **TypeScript lists:** the PC's checker enforces explicit file lists in `config/tsconfig.tc.web.json` (TS6307) where
+  the Mac's doesn't; new files imported by listed files must be added there.
+- **Gateway on the PC:** `uv tool install mcp-proxy` (as the user, see above), then over SSH
+  `node fork\scripts\mcp-gateway.mjs install` and `node fork\scripts\install-browser-use-mcp.mjs --gateway-only`.
+  Verify each server with an MCP client (`initialize` + `tools/list`) run as the user; all 8 answered on 2026-12-06.
+- **Resources panel check (§19):** from the Mac, `resources.machine` against `windows-pc` must report `win32` /
+  `DESKTOP-26MMIGB`; a test terminal closed with `terminal.close` must vanish from the rows and free its memory
+  (verified 2026-12-05: 16.96 → 16.27 GB, process gone).
 
 ### Upstream gate notes (main-process rules)
 
