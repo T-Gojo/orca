@@ -704,6 +704,24 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
   and command-line launches on macOS); a macOS Dock/Finder launch arrives as `activate` and is not handled.
   - **Files:** `src/main/window/activation/background-launch-handover.ts`; **hooks into** `single-instance-lock.ts`.
 
+### 20. Shared MCP gateway (one copy per server) and me-mcp-mac.tp9.top
+
+- **Why:** each agent session started its own copy of every stdio MCP server (≈25 processes, 0.8–1.5 GB per
+  Claude Code session). Measured 2026-12-06: 14 shareable servers ran as 155 processes / 5.46 GB; the gateway
+  serves them to every tool with 22 processes / 814 MB.
+- **Gateway:** `fork/scripts/mcp-gateway.mjs install` writes `~/.config/orca-mcp-gateway/servers.json` (0600) from
+  the stdio entries in `~/.claude.json` for the `SHARED` list and runs `mcp-proxy` (PyPI, `uv tool install mcp-proxy`)
+  as LaunchAgent `com.thunder.mcp-gateway` on `127.0.0.1:5697`: `/servers/<name>/mcp`, one child per server shared by
+  every client. Per-session servers stay stdio (background-computer-use, chrome-devtools, rea, serena, threejs).
+- **CLI configs:** `fork/scripts/install-browser-use-mcp.mjs` (`fork.sh mcp`) rewrites each gateway server to its URL
+  in Claude Code (+ Orca profiles), Codex, Kiro, Antigravity, Gemini, Vibe and OpenCode, only where the tool already
+  lists it. `ORCA_MCP_GATEWAY=0 fork.sh mcp` writes the stdio commands back; `mcp-gateway.mjs uninstall` stops it.
+- **Public subset:** `mcp-gateway.mjs tunnel` creates the Access app "MCP gateway (Mac)" (managed OAuth, dynamic
+  client registration, owner-only policy), tunnel `mcp-mac` whose ingress forwards only `PUBLIC` servers' paths with
+  the Access JWT required, and `me-mcp-mac.tp9.top`. For ChatGPT, Le Chat, Claude.ai and remote CLIs. Nothing that runs
+  code on the Mac/PC or changes accounts is public (pc-agent, orca-hermes, blender, linkedin/naukri stay local).
+- **Runbook, security notes and client setup:** `rapidOrangeCom/tp9/MCP-GATEWAY.md`.
+
 ### Upstream gate notes (main-process rules)
 
 - Fork main-process code uses only `fs/promises` (upstream's `main-sync-fs` ratchet). The Kiro vault store is

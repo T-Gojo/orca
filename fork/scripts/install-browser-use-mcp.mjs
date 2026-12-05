@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { applyGatewayServers } from './mcp-gateway.mjs'
 
 function parseArgs(argv) {
   let homeDir = os.homedir()
@@ -245,6 +246,20 @@ function tomlKey(key) {
   return /^[A-Za-z0-9_-]+$/.test(key) ? key : tomlString(key)
 }
 
+function tomlInlineTable(map) {
+  return `{ ${Object.entries(map)
+    .map(([k, v]) => `${tomlKey(k)} = ${tomlString(v)}`)
+    .join(', ')} }`
+}
+
+/** skip: a gateway server this tool doesn't list; preserve: keep a user's own http entry. */
+function existingAction(srv, present) {
+  if (srv.onlyIfPresent && !present) {
+    return 'skip'
+  }
+  return srv.kind === 'http' && present && !srv.force ? 'preserve' : 'write'
+}
+
 function tomlStringArray(items) {
   return `[${items.map(tomlString).join(', ')}]`
 }
@@ -285,16 +300,12 @@ function updateJsonMcp(filePath, { rootKey, stdioBuilder, httpBuilder, servers, 
       : {}
   const statuses = []
   for (const srv of servers) {
-    if (srv.kind === 'stdio') {
-      section[srv.name] = stdioBuilder(srv)
-      statuses.push(srv.name)
-    } else if (srv.kind === 'http') {
-      if (section[srv.name]) {
-        statuses.push(`${srv.name} (preserved)`)
-      } else {
-        section[srv.name] = httpBuilder(srv)
-        statuses.push(srv.name)
-      }
+    const action = existingAction(srv, Boolean(section[srv.name]))
+    if (action === 'write') {
+      section[srv.name] = srv.kind === 'stdio' ? stdioBuilder(srv) : httpBuilder(srv)
+    }
+    if (action !== 'skip') {
+      statuses.push(action === 'preserve' ? `${srv.name} (preserved)` : srv.name)
     }
   }
   data[rootKey] = section
@@ -315,13 +326,13 @@ function formatCodexBlock(srv) {
     return [
       `[mcp_servers.${tableKey}]`,
       `command = ${tomlString(srv.command)}`,
-      `args = ${tomlStringArray(srv.args)}`
+      `args = ${tomlStringArray(srv.args)}`,
+      ...(srv.env ? [`env = ${tomlInlineTable(srv.env)}`] : [])
     ]
   }
   const lines = [`[mcp_servers.${tableKey}]`, `url = ${tomlString(srv.url)}`]
   if (srv.headers) {
-    const pairs = Object.entries(srv.headers).map(([k, v]) => `${tomlKey(k)} = ${tomlString(v)}`)
-    lines.push(`http_headers = { ${pairs.join(', ')} }`)
+    lines.push(`http_headers = ${tomlInlineTable(srv.headers)}`)
   }
   return lines
 }
@@ -350,8 +361,9 @@ function updateCodexToml(filePath, servers, dryRun) {
         matchIndices.push(i)
       }
     }
-    if (srv.kind === 'http' && matchIndices.length > 0) {
-      statuses.push(`${srv.name} (preserved)`)
+    const action = existingAction(srv, matchIndices.length > 0)
+    if (action !== 'write') {
+      statuses.push(...(action === 'preserve' ? [`${srv.name} (preserved)`] : []))
       continue
     }
     const blockLines = formatCodexBlock(srv)
@@ -436,8 +448,9 @@ function updateVibeToml(filePath, servers, dryRun) {
   const statuses = []
   for (const srv of servers) {
     const idx = blocks.findIndex((b) => b.isMcp && extractVibeServerName(b.lines) === srv.name)
-    if (srv.kind === 'http' && idx !== -1) {
-      statuses.push(`${srv.name} (preserved)`)
+    const action = existingAction(srv, idx !== -1)
+    if (action !== 'write') {
+      statuses.push(...(action === 'preserve' ? [`${srv.name} (preserved)`] : []))
       continue
     }
     const blockLines = formatVibeBlock(srv)
@@ -494,19 +507,28 @@ function main() {
     servers.push({ kind: 'http', name: 'rikugan', url: rikugan.url, headers: rikugan.headers })
   }
 
+  // Fork (FORK.md §20): gateway-run servers become its URL; ORCA_MCP_GATEWAY=0 restores their stdio commands.
+  applyGatewayServers(servers, homeDir)
+
   const results = []
-  const claudeStdio = (s) => ({ type: 'stdio', command: s.command, args: s.args })
+  const withEnv = (s, key = 'env') => (s.env ? { [key]: { ...s.env } } : {})
+  const claudeStdio = (s) => ({ type: 'stdio', command: s.command, args: s.args, ...withEnv(s) })
   const claudeHttp = (s) => ({
     type: 'http',
     url: s.url,
     ...(s.headers ? { headers: { ...s.headers } } : {})
   })
-  const plainStdio = (s) => ({ command: s.command, args: s.args })
+  const plainStdio = (s) => ({ command: s.command, args: s.args, ...withEnv(s) })
   const plainHttp = (s) => ({
     url: s.url,
     ...(s.headers ? { headers: { ...s.headers } } : {})
   })
-  const openCodeStdio = (s) => ({ type: 'local', command: [s.command, ...s.args], enabled: true })
+  const openCodeStdio = (s) => ({
+    type: 'local',
+    command: [s.command, ...s.args],
+    ...withEnv(s, 'environment'),
+    enabled: true
+  })
   const openCodeHttp = (s) => ({
     type: 'remote',
     url: s.url,
