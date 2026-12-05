@@ -15,6 +15,10 @@ export const GATEWAY_SERVERS_FILE = path.join(GATEWAY_DIR, 'servers.json')
 const AGENTS_DIR = path.join(HOME, 'Library', 'LaunchAgents')
 const GATEWAY_LABEL = 'com.thunder.mcp-gateway'
 const TUNNEL_LABEL = 'com.thunder.mcp-gateway.tunnel'
+const WINDOWS_TASK = 'OrcaMcpGateway'
+const IS_WINDOWS = process.platform === 'win32'
+/** Present while a gateway service is installed; the CLI installer switches configs only then. */
+const serviceMarker = (homeDir) => path.join(homeDir, '.config', 'orca-mcp-gateway', 'service')
 const RO_DIR = path.join(HOME, '.config', 'rapidorange')
 const TUNNEL_NAME = 'mcp-mac'
 const TUNNEL_TOKEN_FILE = path.join(RO_DIR, 'mcp-mac-tunnel-token')
@@ -25,6 +29,8 @@ const OWNER_POLICY_NAME = 'YouTube Hub owner'
 // Stateless enough to share one process across sessions; per-session servers stay out.
 const SHARED = [
   'context7',
+  'gflow',
+  'mac-agent',
   'shadcn',
   'flow-music',
   'flow-direct',
@@ -65,10 +71,9 @@ export function gatewayUrl(name) {
 
 /** For the cross-CLI installer: each gateway server becomes its URL in every tool that already lists it. */
 export function applyGatewayServers(servers, homeDir = HOME) {
-  const gateway = readJson(GATEWAY_SERVERS_FILE, { mcpServers: {} }).mcpServers ?? {}
-  const on =
-    process.env.ORCA_MCP_GATEWAY !== '0' &&
-    fs.existsSync(path.join(homeDir, 'Library', 'LaunchAgents', `${GATEWAY_LABEL}.plist`))
+  const serversFile = path.join(homeDir, '.config', 'orca-mcp-gateway', 'servers.json')
+  const gateway = readJson(serversFile, { mcpServers: {} }).mcpServers ?? {}
+  const on = process.env.ORCA_MCP_GATEWAY !== '0' && fs.existsSync(serviceMarker(homeDir))
   for (const [name, def] of Object.entries(gateway)) {
     const own = servers.findIndex((s) => s.name === name)
     if (own !== -1) {
@@ -97,7 +102,38 @@ function writePrivate(file, text, mode = 0o600) {
 }
 
 function which(bin) {
+  if (IS_WINDOWS) {
+    const hits = execFileSync('where.exe', [bin], { encoding: 'utf8' })
+      .split(/\r?\n/)
+      .filter(Boolean)
+    return hits.find((h) => h.toLowerCase().endsWith('.exe')) ?? hits[0]
+  }
   return execFileSync('/bin/zsh', ['-lc', `command -v ${bin}`], { encoding: 'utf8' }).trim()
+}
+
+function powershell(script) {
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    stdio: 'inherit'
+  })
+}
+
+/** Windows: a scheduled task (S4U, not elevated, no window) that starts at logon and restarts on failure. */
+function installWindowsTask(proxy, args) {
+  const log = path.join(HOME, '.config', 'orca-mcp-gateway', 'gateway.log')
+  const ps = (v) => `'${String(v).replace(/'/g, "''")}'`
+  const cmdLine = `/c ""${proxy}" ${args.join(' ')} > "${log}" 2>&1"`
+  const user = `${process.env.USERDOMAIN ?? os.hostname()}\\${os.userInfo().username}`
+  powershell(
+    [
+      `$a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument ${ps(cmdLine)} -WorkingDirectory ${ps(HOME)}`,
+      `$t = New-ScheduledTaskTrigger -AtLogOn -User ${ps(user)}`,
+      `$p = New-ScheduledTaskPrincipal -UserId ${ps(user)} -LogonType S4U -RunLevel Limited`,
+      '$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew',
+      `Stop-ScheduledTask -TaskName ${WINDOWS_TASK} -ErrorAction SilentlyContinue`,
+      `Register-ScheduledTask -TaskName ${WINDOWS_TASK} -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null`,
+      `Start-ScheduledTask -TaskName ${WINDOWS_TASK}`
+    ].join('; ')
+  )
 }
 
 function launchctl(args, { quiet = false } = {}) {
@@ -112,9 +148,14 @@ function launchctl(args, { quiet = false } = {}) {
 function reloadAgent(label, plist) {
   const domain = `gui/${process.getuid()}`
   launchctl(['bootout', `${domain}/${label}`], { quiet: true })
-  if (!launchctl(['bootstrap', domain, plist])) {
-    throw new Error(`launchctl bootstrap failed for ${label}`)
+  // bootout returns before the old job is gone; bootstrapping too early fails with "Input/output error".
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (launchctl(['bootstrap', domain, plist], { quiet: true })) {
+      return
+    }
+    execFileSync('/bin/sleep', ['0.5'])
   }
+  throw new Error(`launchctl bootstrap failed for ${label}`)
 }
 
 function plistXml(label, programArgs, logName, env) {
@@ -175,31 +216,35 @@ function install() {
   }
   writePrivate(GATEWAY_SERVERS_FILE, `${JSON.stringify({ mcpServers: defs }, null, 2)}\n`)
   const proxy = which('mcp-proxy')
+  const args = [
+    '--host',
+    '127.0.0.1',
+    '--port',
+    String(PORT),
+    '--pass-environment',
+    '--named-server-config',
+    GATEWAY_SERVERS_FILE,
+    ...(IS_WINDOWS ? [] : ['--allowed-host', PUBLIC_HOST])
+  ]
+  writePrivate(serviceMarker(HOME), `${IS_WINDOWS ? WINDOWS_TASK : GATEWAY_LABEL}\n`)
+  if (IS_WINDOWS) {
+    installWindowsTask(proxy, args)
+    reportInstalled(defs)
+    return
+  }
   const plist = path.join(AGENTS_DIR, `${GATEWAY_LABEL}.plist`)
   fs.writeFileSync(
     plist,
-    plistXml(
-      GATEWAY_LABEL,
-      [
-        proxy,
-        '--host',
-        '127.0.0.1',
-        '--port',
-        String(PORT),
-        '--pass-environment',
-        '--named-server-config',
-        GATEWAY_SERVERS_FILE,
-        '--allowed-host',
-        PUBLIC_HOST
-      ],
-      'mcp-gateway.log',
-      {
-        HOME,
-        PATH: `/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`
-      }
-    )
+    plistXml(GATEWAY_LABEL, [proxy, ...args], 'mcp-gateway.log', {
+      HOME,
+      PATH: `/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`
+    })
   )
   reloadAgent(GATEWAY_LABEL, plist)
+  reportInstalled(defs)
+}
+
+function reportInstalled(defs) {
   console.log(`Gateway on 127.0.0.1:${PORT} serving: ${Object.keys(defs).join(', ')}`)
   const missing = SHARED.filter((n) => !defs[n])
   if (missing.length) {
@@ -208,7 +253,13 @@ function install() {
 }
 
 function uninstall() {
-  for (const label of [TUNNEL_LABEL, GATEWAY_LABEL]) {
+  fs.rmSync(serviceMarker(HOME), { force: true })
+  if (IS_WINDOWS) {
+    powershell(
+      `Stop-ScheduledTask -TaskName ${WINDOWS_TASK} -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName ${WINDOWS_TASK} -Confirm:$false -ErrorAction SilentlyContinue`
+    )
+  }
+  for (const label of IS_WINDOWS ? [] : [TUNNEL_LABEL, GATEWAY_LABEL]) {
     launchctl(['bootout', `gui/${process.getuid()}/${label}`], { quiet: true })
     fs.rmSync(path.join(AGENTS_DIR, `${label}.plist`), { force: true })
   }
@@ -232,6 +283,11 @@ async function cf(method, urlPath, body) {
 }
 
 async function tunnel() {
+  if (IS_WINDOWS) {
+    throw new Error(
+      'The public address runs from the Mac only (rapidOrangeCom/tp9/MCP-GATEWAY.md).'
+    )
+  }
   const [account] = await cf('GET', '/accounts')
   const acct = `/accounts/${account.id}`
   const [zone] = await cf('GET', '/zones?name=tp9.top')
@@ -323,7 +379,10 @@ async function tunnel() {
 }
 
 function status() {
-  for (const label of [GATEWAY_LABEL, TUNNEL_LABEL]) {
+  if (IS_WINDOWS) {
+    powershell(`(Get-ScheduledTask -TaskName ${WINDOWS_TASK} -ErrorAction SilentlyContinue).State`)
+  }
+  for (const label of IS_WINDOWS ? [] : [GATEWAY_LABEL, TUNNEL_LABEL]) {
     const ok = launchctl(['print', `gui/${process.getuid()}/${label}`], { quiet: true })
     console.log(`${label}: ${ok ? 'loaded' : 'not loaded'}`)
   }
@@ -335,8 +394,7 @@ function status() {
   )
 }
 
-const isMain =
-  process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename
 if (isMain) {
   const cmd = process.argv[2]
   const run = { install, uninstall, tunnel, status }[cmd]
