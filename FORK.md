@@ -772,6 +772,16 @@ Everything here is run from the Mac over `ssh Prasanna@192.168.1.167` (the check
   `%LOCALAPPDATA%\Orca\daemon-host-profiles` keeps terminals alive across the restart; leave it running.
 - **Launch:** the same user task with `Start-Process dist\win-unpacked\Orca.exe`. Never launch it from SSH or with
   `ORCA_BACKGROUND_LAUNCH=1` (a hidden copy would hold the single-instance lock; §19's handover fixes later launches).
+- **One-step rebuild (quit → build → package → relaunch):** `fork/scripts/pc-orca-rebuild.ps1`. From the Mac:
+  `git pull --ff-only origin main` over SSH, then register and start a one-off task `OrcaBuild` (Interactive,
+  Limited) that runs the script; wait for the case-sensitive `^DONE ` line in `%USERPROFILE%\orca-build.log`
+  (pnpm also prints "Done in …"), check `QUIT_DONE remaining=0`, `BUILD_EXIT 0` and `PACK_EXIT 0`, then
+  `Unregister-ScheduledTask OrcaBuild`. The script closes Orca's window, force-stops anything still running from
+  `dist\win-unpacked` after 30 s (the terminal daemon lives elsewhere and keeps terminals), and relaunches Orca.
+  Ask the owner before running it while Orca is open. Takes about 10 minutes.
+- **Mac install (quit → install → relaunch):** `config/scripts/fork.sh build`, then (with the owner's OK)
+  `osascript -e 'tell application "Orca" to quit'`, wait until `/Applications/Orca.app/Contents/MacOS/Orca` has
+  exited, `config/scripts/fork.sh install`, and `open -g /Applications/Orca.app` (opens without taking focus).
 - **Pairing:** Orca's runtime listens on 6768 (firewall rule "Orca runtime 6768", Private profile). The Mac's saved
   environment is `windows-pc` (`ws://192.168.1.167:6768`); the PC's is `mac` (`ws://192.168.1.132:6768`). Check with
   `orca terminal list --environment windows-pc` on the Mac.
