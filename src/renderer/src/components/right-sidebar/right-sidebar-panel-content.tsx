@@ -26,6 +26,8 @@ const BotConnectorsPanel = lazy(() => import('../bots/BotConnectorsPanel'))
 const BotChatsPanel = lazy(() => import('../bots/BotChatsPanel'))
 // Fork: cross-agent background-task sidebar panel with ETA estimates (FORK.md §13).
 const BackgroundTasksPanel = lazy(() => import('./background-tasks/BackgroundTasksPanel'))
+// Fork: RAM per workspace/session with stop controls (FORK.md §19).
+const ResourcesSidebarPanel = lazy(() => import('./resources/ResourcesSidebarPanel'))
 
 type RightSidebarPanelContentProps = {
   effectiveTab: ActiveRightSidebarTab
@@ -85,6 +87,8 @@ export function RightSidebarPanelContent({
             isVisible={rightSidebarOpen && effectiveTab === 'background-tasks'}
           />
         )}
+        {/* Fork: RAM per workspace/session with stop controls (FORK.md §19). */}
+        {effectiveTab === 'resources' && rightSidebarOpen && <ResourcesSidebarPanel />}
         {/* Remount on plugin changes so an old iframe cannot post through the next plugin's rebound bridge. */}
         {isPluginPanelTabKey(effectiveTab) && (
           <PluginPanel key={effectiveTab} tabKey={effectiveTab} />

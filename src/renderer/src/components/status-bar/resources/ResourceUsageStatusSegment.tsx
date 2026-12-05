@@ -1,26 +1,12 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Badge } from '@/components/ui/badge'
-import { Activity, Terminal } from 'lucide-react'
-import { useTranslate } from '@/i18n/use-translate'
-import { ResourcePtyPanel } from './pty/ResourcePtyPanel'
 import React from 'react'
 import { Popover, PopoverContent } from '@/components/ui/popover'
+import { useTranslate } from '@/i18n/use-translate'
 import { DaemonActionDialog } from '../../shared/useDaemonActions'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from '../composition/status-bar-context-menu-policy'
 import { useResourceUsageStatusController } from './use-resource-usage-status-controller'
 import { renderResourceUsageStatusTrigger } from './popover/resource-usage-status-trigger'
-import {
-  renderDaemonUnreachableBanner,
-  renderResourceUsagePopoverHeader,
-  renderResourceUsageSummary,
-  renderSessionsOnlyErrorBanner
-} from './popover/resource-usage-popover-summary'
-import {
-  renderResourceUsagePopoverBody,
-  renderResourceUsagePopoverFooter
-} from './popover/resource-usage-popover-body'
 import { renderResourceUsageKillDialog } from './popover/resource-usage-kill-dialog'
-import { WorkspaceSpaceCompactPanel } from '../workspace-storage/WorkspaceSpaceCompactPanel'
+import { ResourceUsageViewContent } from './resource-usage-view-content'
 
 export function ResourceUsageStatusSegment(): React.JSX.Element {
   const t = useTranslate()
@@ -28,46 +14,20 @@ export function ResourceUsageStatusSegment(): React.JSX.Element {
   const {
     open,
     setOpen,
-    sortOption,
-    setSortOption,
-    collapsedRepos,
-    collapsedWorktrees,
-    appCollapsed,
-    setAppCollapsed,
-    activeWorktreeId,
     killConfirm,
     setKillConfirm,
     killing,
-    setPopoverBodyNode,
     daemonActions,
-    resourceSnapshot,
-    runtimeHostNotices,
     spaceScanReady,
     recordFeatureInteraction,
-    unifiedRepos,
     orphanCount,
     triggerSessionCount,
-    memoryMetricCopy,
-    ownerSplit,
     commitToneClass,
-    commitBadgeLabel,
     daemonUnreachable,
-    sessionsOnlyError,
     resourceManagerTooltipLines,
     resourceManagerAriaLabel,
-    toggleRepo,
-    toggleWorktree,
-    navigateToWorktree,
-    navigateToTab,
-    openChat,
     takeChatOpenedClose,
-    sharedAgentUsage,
-    deleteWorktree,
-    handleOpenWorkspaceCleanup,
-    handleKillSession,
-    handleKillOrphans,
-    runKillConfirmed,
-    openSpaceResults
+    runKillConfirmed
   } = controller
 
   return (
@@ -114,112 +74,8 @@ export function ResourceUsageStatusSegment(): React.JSX.Element {
           }
         }}
       >
-        {renderResourceUsagePopoverHeader(
-          {
-            daemonActions,
-            onRefresh:
-              controller.selectedTab === 'ptys'
-                ? () => void controller.localPtyInventory.refreshSessions()
-                : controller.refreshResources
-          },
-          t
-        )}
-        <Tabs
-          value={controller.selectedTab}
-          onValueChange={controller.setSelectedTab}
-          className="min-h-0 flex-1"
-        >
-          <div className="shrink-0 px-3 pt-1 pb-1">
-            <TabsList variant="line" size="sm">
-              <TabsTrigger value="resources">
-                <Activity aria-hidden="true" className="size-3" />
-                {t('resourceManager.resources', 'Resources')}
-              </TabsTrigger>
-              <TabsTrigger value="ptys">
-                <Terminal aria-hidden="true" className="size-3" />
-                {t('resourceManager.ptys', 'PTYs')}
-                {controller.localPtyInventory.observedAt !== null && (
-                  <Badge variant="secondary">
-                    {controller.localPtyInventory.sessionInventory.count}
-                  </Badge>
-                )}
-              </TabsTrigger>
-            </TabsList>
-          </div>
-          <TabsContent
-            value="resources"
-            className="flex min-h-0 flex-col data-[state=inactive]:hidden"
-          >
-            {controller.actionError && (
-              <p role="alert" className="px-3 py-2 text-xs text-destructive">
-                {controller.actionError}
-              </p>
-            )}
-            {daemonUnreachable && renderDaemonUnreachableBanner({ daemonActions }, t)}
-            {!daemonUnreachable && sessionsOnlyError && renderSessionsOnlyErrorBanner(t)}
-            {ownerSplit && (
-              <div className="min-h-0 max-h-[40%] overflow-y-auto scrollbar-sleek">
-                {renderResourceUsageSummary(
-                  {
-                    ownerSplit,
-                    commitBadgeLabel,
-                    commitToneClass,
-                    orphanCount
-                  },
-                  t
-                )}
-              </div>
-            )}
-            {renderResourceUsagePopoverBody(
-              {
-                setPopoverBodyNode,
-                unifiedRepos,
-                resourceSnapshot,
-                sortOption,
-                setSortOption,
-                memoryMetricCopy,
-                collapsedRepos,
-                toggleRepo,
-                collapsedWorktrees,
-                activeWorktreeId,
-                toggleWorktree,
-                navigateToWorktree,
-                navigateToTab,
-                openChat,
-                sharedAgentUsage,
-                deleteWorktree,
-                handleKillSession,
-                appCollapsed,
-                setAppCollapsed,
-                daemonUnreachable,
-                runtimeHostNotices
-              },
-              t
-            )}
-            {renderResourceUsagePopoverFooter(
-              {
-                handleOpenWorkspaceCleanup,
-                orphanCount,
-                handleKillOrphans
-              },
-              t
-            )}
-            <WorkspaceSpaceCompactPanel onOpenFullPage={openSpaceResults} />
-          </TabsContent>
-          <TabsContent value="ptys" className="min-h-0 data-[state=inactive]:hidden">
-            <ResourcePtyPanel
-              active={controller.ptyViewActive}
-              inventory={controller.localPtyInventory}
-              actions={controller.ptyActions}
-              bindings={controller.resourceSessionBindings}
-              worktrees={controller.allWorktrees}
-              repos={controller.repos}
-              projectGroups={controller.projectGroups}
-              runtimePaneTitlesByTabId={controller.runtimePaneTitlesByTabId}
-              onNavigate={navigateToTab}
-            />
-          </TabsContent>
-        </Tabs>
+        {/* Fork: shared with the right-sidebar Resources panel (FORK.md §19). */}
+        <ResourceUsageViewContent controller={controller} />
       </PopoverContent>
       {/* Why: hoisted to a sibling of PopoverContent — nested, the Dialog unmounts with the popover mid-interaction and the kill-confirm flow disappears. */}
       {renderResourceUsageKillDialog(

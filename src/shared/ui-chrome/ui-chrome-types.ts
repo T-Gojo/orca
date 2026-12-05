@@ -106,7 +106,9 @@ export const STATIC_RIGHT_SIDEBAR_TABS = [
   'bot-connectors',
   'bot-chats',
   // Fork: cross-agent background-task panel with ETA estimates (FORK.md §13).
-  'background-tasks'
+  'background-tasks',
+  // Fork: RAM per workspace/session with stop controls (FORK.md §19).
+  'resources'
 ] as const
 export type StaticRightSidebarTab = (typeof STATIC_RIGHT_SIDEBAR_TABS)[number]
 export type RightSidebarTab =

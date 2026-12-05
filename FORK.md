@@ -674,6 +674,26 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
   `single-worker-stop.ts`, `AntigravityAccountsSection.tsx`, `src/cli/specs/index.ts`,
   `handler-group-manifest.ts`, `fork/skills/agent-delegation/SKILL.md`.
 
+### 19. Resources (RAM) right-sidebar panel and background-launch handover
+
+- **Resources panel:** a right-sidebar tab (`'resources'`, memory-stick icon) showing the existing status-bar Resource
+  Manager as a full panel: RAM/CPU per project → workspace → chat/terminal session, Orca's own app processes, orphaned
+  PTYs, a PTYs tab, and Kill with confirmation (Orca's own stop paths, not raw `kill`). It samples only while the panel
+  is mounted and the window is visible, exactly like the popover. No second sampler.
+  - **Files:** `src/renderer/src/components/right-sidebar/resources/ResourcesSidebarPanel.tsx`,
+    `src/renderer/src/components/status-bar/resources/resource-usage-view-content.tsx` (shared by popover and panel).
+  - **Hooks into:** `useResourceUsageStatusController({ alwaysOpen })`, `ResourceUsageStatusSegment.tsx` (renders the
+    shared content), `STATIC_RIGHT_SIDEBAR_TABS`, `right-sidebar-route.ts`, `ui-selection-normalization.ts`,
+    `right-sidebar-default-activity-items.ts` (+ `activity-bar-arrangement.test.ts`), `right-sidebar-panel-content.tsx`,
+    `en.json` (`rightSidebar.resources.tab`).
+- **Background-launch handover:** a copy started hidden by an agent (`ORCA_BACKGROUND_LAUNCH=1`) used to keep the
+  single-instance lock forever and ignore the user's later launches (nothing opened; seen on the Windows PC). Each launch
+  now passes `{ backgroundLaunch }` as single-instance `additionalData`; when a non-background, non-serve launch reaches
+  a hidden copy, that copy drops `ORCA_BACKGROUND_LAUNCH` (and on macOS restores the Dock/regular policy) before the
+  normal reveal. Background launches reaching it stay hidden. Covers `second-instance` launches (Windows/Linux,
+  and command-line launches on macOS); a macOS Dock/Finder launch arrives as `activate` and is not handled.
+  - **Files:** `src/main/window/activation/background-launch-handover.ts`; **hooks into** `single-instance-lock.ts`.
+
 ### Upstream gate notes (main-process rules)
 
 - Fork main-process code uses only `fs/promises` (upstream's `main-sync-fs` ratchet). The Kiro vault store is
@@ -713,6 +733,22 @@ Instead, every 2–3 days (manually triggered):
 
 ### Review log
 
+- **2026-12-05** (`82e701285e37..1878b6fa63d`, 1,362 commits, no full merge). Headless orchestration for Antigravity was
+  already shipped as §17 (verified: installed build `2fc7c547bb1`, live setting `headless`, `agy -p` run OK). Upstream
+  `5aa6d461f29` (re-enable agy headless print mode for commit messages/avatars) is already the fork's behaviour: the
+  retirement it undoes (`09e3eb6a3a8`) never landed here.
+  - Ported: `1e933fbcf01` file:// guest isolation (request-gate file guard, paired/remote `browser.goto`/`tabCreate`
+    refuse `file:`). Not its Agent Browser Use toggle: §14's opt-in (`assertInternalBrowserAllowedForAgent`) covers it.
+  - Deferred (conflict chains through code the fork never merged; each needs a native re-implementation):
+    `df138866e38` (hash pairing tokens at rest; touches the bearer-token auth path the paired phone uses; file is 0600),
+    `7c4d53725c6` (Approve for me in agy chats; depends on the mobile i18n rewrite), `21bd8e5ab75`, `68d82c520c6`,
+    `cce58aadb6e`, `24e55a682b8`, `447a480802a` (Antigravity chat/orchestration extras; check against §14/§17 first),
+    `14644bff773` (compact idle Claude chats before cache expiry), `4f8d215e1ec`, `787f76ab68f`, `a6b520bacc2`,
+    `c293e93d2e2`, `e1e02d7499c`, `272f5641458`, `a65da6b5d91`, `e19c3d673f5` (native-chat features).
+  - Gate for any agy port: only through `agy -p`, or behind `antigravity.delegationMode === 'orca'` (§17 promises no
+    rotation and no direct OAuth calls in headless mode); `89e214cfd94`, `8ab71e14123` overlap §2 and are skipped.
+  - Skipped: Rust PTY host / Bun orcad series, E′ tab redesign `86fa8fd930e`, WSL relay, pele Mermaid, Gemini CLI /
+    Reasonix / DeepSeek / Copilot agents, bots PR-watch, managed profiles, Delete Orca account, other fixes.
 - **2026-12-02** (`fd05416de7c9..82e701285e37`, 2,291 commits, no full merge): ported `52a5ff8a887` (stop pinning terminal
   reattach snapshots, drop the 4 GB V8 heap override). Skipped: the Rust `orca-terminal-host` daemon series
   (`7307d4484de` and related), `f7f596c96f1` and its revert.

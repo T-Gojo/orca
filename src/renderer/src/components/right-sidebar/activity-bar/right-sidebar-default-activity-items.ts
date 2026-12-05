@@ -6,6 +6,8 @@ import {
   ListChecks,
   // Fork: icon for background-tasks tab (FORK.md §13).
   ListTodo,
+  // Fork: icon for the Resources (RAM) tab (FORK.md §19).
+  MemoryStick,
   MessagesSquare,
   Plug,
   Workflow
@@ -146,6 +148,13 @@ export function getDefaultRightSidebarActivityItems({
             })
           }
         : {})
+    },
+    // Fork: RAM per workspace/session with stop controls (FORK.md §19).
+    {
+      id: 'resources',
+      icon: MemoryStick,
+      title: t('rightSidebar.resources.tab', 'Resources'),
+      shortcut: ''
     }
   ]
 }

@@ -31576,6 +31576,9 @@
       "learnPlaceholder": "Distill skill topic…",
       "learnBtn": "Distill",
       "undo": "Undo"
+    },
+    "resources": {
+      "tab": "Resources"
     }
   },
   "ecosystem": {

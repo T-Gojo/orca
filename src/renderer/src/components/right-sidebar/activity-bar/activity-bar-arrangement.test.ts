@@ -83,7 +83,8 @@ describe('activity bar arrangement', () => {
         'workspaces',
         'pr-checks',
         'source-control',
-        'background-tasks'
+        'background-tasks',
+        'resources'
       ]
     ],
     [
@@ -95,7 +96,8 @@ describe('activity bar arrangement', () => {
         'workspaces',
         'pr-checks',
         'source-control',
-        'background-tasks'
+        'background-tasks',
+        'resources'
       ]
     ]
   ])('inserts folder tabs using the production default for saved %j', (saved, expected) => {

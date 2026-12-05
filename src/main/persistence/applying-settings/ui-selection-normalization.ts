@@ -85,7 +85,9 @@ export function normalizeRightSidebarTab(tab: unknown): PersistedState['ui']['ri
     tab === 'bot-connectors' ||
     tab === 'bot-chats' ||
     // Fork: background-tasks right-sidebar tab (FORK.md §13).
-    tab === 'background-tasks'
+    tab === 'background-tasks' ||
+    // Fork: Resources (RAM) right-sidebar tab (FORK.md §19).
+    tab === 'resources'
   ) {
     return tab
   }

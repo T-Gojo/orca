@@ -1,6 +1,11 @@
 import type { App } from 'electron'
 import { argvRequestsServeMode } from '../serve-launch/serve-mode-argv'
 import {
+  leaveBackgroundLaunch,
+  secondInstanceLaunchData,
+  shouldLeaveBackgroundLaunch
+} from '../../window/activation/background-launch-handover'
+import {
   writeStartupDiagnosticLine,
   type StartupDiagnosticSink
 } from '../diagnostics/startup-diagnostics'
@@ -22,10 +27,19 @@ export function acquireSingleInstanceLock(
   app: App,
   onSecondInstance: (argv: readonly string[]) => void
 ): boolean {
-  if (!app.requestSingleInstanceLock()) {
+  // Fork: tell a hidden first copy whether this launch is the user's own (background-launch-handover.ts).
+  if (!app.requestSingleInstanceLock(secondInstanceLaunchData())) {
     return false
   }
-  app.on('second-instance', (_event, argv) => onSecondInstance(argv))
+  app.on('second-instance', (_event, argv, _cwd, additionalData) => {
+    if (
+      shouldActivateDesktopForSecondInstance(argv) &&
+      shouldLeaveBackgroundLaunch(additionalData)
+    ) {
+      leaveBackgroundLaunch(app)
+    }
+    onSecondInstance(argv)
+  })
   return true
 }
 

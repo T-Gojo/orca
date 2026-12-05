@@ -47,7 +47,9 @@ export function normalizeRightSidebarRoute(
     tab === 'bot-connectors' ||
     tab === 'bot-chats' ||
     // Fork: background-tasks right-sidebar tab (FORK.md §13).
-    tab === 'background-tasks'
+    tab === 'background-tasks' ||
+    // Fork: Resources (RAM) right-sidebar tab (FORK.md §19).
+    tab === 'resources'
   ) {
     return {
       rightSidebarTab: tab,
