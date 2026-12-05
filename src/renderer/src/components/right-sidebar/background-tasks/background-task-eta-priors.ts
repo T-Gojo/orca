@@ -45,6 +45,27 @@ export function inferShellCommandPriorMs(command: string | null | undefined): nu
   return 90_000
 }
 
+// A wait timer agents run between checks: `sleep 480`, optionally followed by `; echo wake`.
+const SLEEP_TIMER_RE =
+  /^\s*sleep\s+(\d+(?:\.\d+)?)([smhd]?)\s*(?:(?:;|&&)\s*(?:echo|printf)\b[^;&|<>`$]*)?;?\s*$/
+const SLEEP_UNIT_MS: Readonly<Record<string, number>> = {
+  '': 1000,
+  s: 1000,
+  m: 60_000,
+  h: 3_600_000,
+  d: 86_400_000
+}
+
+/** Exact length of a pure sleep timer, or null when the command does anything else. */
+export function inferSleepTimerMs(command: string | null | undefined): number | null {
+  const match = command ? SLEEP_TIMER_RE.exec(command) : null
+  if (!match) {
+    return null
+  }
+  const ms = Number(match[1]) * SLEEP_UNIT_MS[match[2] ?? '']!
+  return Number.isFinite(ms) && ms > 0 ? ms : null
+}
+
 export function normalizeEtaAgentKey(agentType: string | null | undefined): string {
   const normalized = agentType?.trim().toLowerCase() ?? ''
   if (normalized === 'claude-agent-teams') {

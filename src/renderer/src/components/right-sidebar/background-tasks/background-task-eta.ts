@@ -4,6 +4,7 @@ import {
   defaultAgentDurationMs,
   formatDurationCompact,
   inferShellCommandPriorMs,
+  inferSleepTimerMs,
   normalizeEtaAgentKey
 } from './background-task-eta-priors'
 
@@ -26,6 +27,7 @@ export type BackgroundTaskEtaKind =
   | 'unknown'
 export type BackgroundTaskEtaBasis =
   | 'steps'
+  | 'timer'
   | 'command'
   | 'subagents'
   | 'history'
@@ -187,6 +189,27 @@ export function estimateBackgroundTaskEta(
         basis: 'steps'
       }
     }
+  }
+
+  // A sleep timer's length is known exactly, so it counts down instead of guessing.
+  const timerMs = inferSleepTimerMs(input.commandHint)
+  if (timerMs !== null) {
+    const remainingMs = timerMs - elapsedMs
+    return remainingMs > 0
+      ? {
+          kind: 'countdown',
+          remainingMs: Math.max(1_000, remainingMs),
+          progressRatio: clamp(elapsedMs / timerMs, 0, 0.99),
+          expectedTotalMs: timerMs,
+          basis: 'timer'
+        }
+      : {
+          kind: 'overrun',
+          remainingMs: null,
+          progressRatio: 0.99,
+          expectedTotalMs: timerMs,
+          basis: 'timer'
+        }
   }
 
   if (

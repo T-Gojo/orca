@@ -245,4 +245,29 @@ describe('background-task ETA estimation', () => {
     expect(formatDurationCompact(4_200_000)).toBe('1h 10m')
     expect(formatDurationCompact(3_600_000)).toBe('1h')
   })
+
+  it('counts a pure sleep timer down exactly and leaves other sleeps to the priors', () => {
+    const timer = (commandHint: string, elapsedMs: number) =>
+      estimateBackgroundTaskEta({
+        state: 'working',
+        agentType: 'claude',
+        startedAt: baseNow - elapsedMs,
+        updatedAt: baseNow,
+        nowMs: baseNow,
+        commandHint,
+        hasBackgroundWait: true
+      })
+    expect(timer('sleep 480; echo wake', 365_000)).toMatchObject({
+      kind: 'countdown',
+      remainingMs: 115_000,
+      basis: 'timer'
+    })
+    expect(timer('sleep 2m && echo done', 30_000)).toMatchObject({
+      remainingMs: 90_000,
+      basis: 'timer'
+    })
+    expect(timer('sleep 480', 500_000)).toMatchObject({ kind: 'overrun', basis: 'timer' })
+    expect(timer('sleep 60; pnpm build', 10_000).basis).not.toBe('timer')
+    expect(timer('sleep 5; echo $(rm -rf x)', 1_000).basis).not.toBe('timer')
+  })
 })

@@ -515,6 +515,9 @@ Adds a **Background Tasks** right-sidebar panel (`'background-tasks'`) scoped by
   - `src/main/delegation/background-tasks-query.ts` reads active and recent dispatches (including `creator_pane_key`) plus empirical `medianMs` / `p75Ms` duration priors from the orchestration DB.
 - **ETA estimation heuristics (`background-task-eta.ts` + `background-task-eta.test.ts`):**
   - Every estimate is explicitly labeled (`~Xm left (est.)`, `+Xm past ~Ym (est.)`, `Waiting on input`, `Stalled? (est.)`) and never renders `0s left` or negative values.
+  - **Sleep timers count down exactly:** a pure wait timer agents set between checks (`sleep 480`, optionally
+    `; echo wake`, units s/m/h/d) shows "Xm Ys left" (no "est.", basis `timer`) and "Timer ending…" past its length,
+    instead of "Longer than usual · no estimate". Anything after the sleep other than an echo keeps the normal priors.
   - Precedence: terminal `done`/`failed` → `waiting`/`blocked` → **live shell step/percent velocity pacing (`basis: 'steps'`, e.g. Ninja `[2450/4900]` → exact linear remaining ETA)** → stale heartbeat (`>120s` without background wait) → command-class duration priors (`basis: 'command'`: 20m heavy native/Gradle/Ninja builds, 8m media renders, 4m standard builds, 3m test suites, 90s general shell) → subagent completion-ratio pacing → per-pane `stateHistory` median → DB `agentPrior` / `globalPrior` → conservative per-agent defaults.
 - **Click to follow the log:** a shell card opens a terminal tab running `tail -n 200 -F <task>.output`
   (`Get-Content -Wait` on Windows; `background-task-log-terminal.ts`). The tab first prints the task's command,

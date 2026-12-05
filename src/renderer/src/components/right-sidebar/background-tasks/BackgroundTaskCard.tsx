@@ -107,10 +107,18 @@ function kindBadgeLabel(
 function etaLabel(eta: BackgroundTaskEtaEstimate, t: ReturnType<typeof useTranslate>): string {
   switch (eta.kind) {
     case 'countdown':
+      if (eta.basis === 'timer') {
+        return t('rightSidebar.backgroundTasks.etaTimer', '{{duration}} left', {
+          duration: formatDurationCompact(eta.remainingMs ?? 0)
+        })
+      }
       return t('rightSidebar.backgroundTasks.etaCountdown', '~{{duration}} left (est.)', {
         duration: formatDurationCompact(eta.remainingMs ?? 0)
       })
     case 'overrun':
+      if (eta.basis === 'timer') {
+        return t('rightSidebar.backgroundTasks.etaTimerEnding', 'Timer ending…')
+      }
       // Why no "+Xh past" figure: a guess already proven wrong only grew more misleading each tick.
       return t(
         'rightSidebar.backgroundTasks.etaOverrunNoEstimate',
@@ -144,6 +152,12 @@ function etaBasisTooltip(
       return t(
         'rightSidebar.backgroundTasks.etaBasisSteps',
         'Paced from live build/command step progress'
+      )
+    case 'timer':
+      return t(
+        'rightSidebar.backgroundTasks.etaBasisTimer',
+        'Exact: a wait timer the agent set ({{duration}} in all)',
+        { duration: formatDurationCompact(eta.expectedTotalMs ?? 0) }
       )
     case 'command':
       return t(
