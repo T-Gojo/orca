@@ -636,15 +636,24 @@ elevated, since the kernel level often stays "normal" while a 16 GB Mac swaps ha
 - **Files:** `src/main/resource-governor/memory-pressure-level.ts`, `src/main/resource-governor/memory-pressure-governor.ts`.
 - **Hooks into:** `core-runtime-activation.ts` (starts it), `workspace-process-listing.ts` (`idleSweep.idleMs`).
 
-### 17. Antigravity headless-only mode (default ON, switchable)
+### 17. Antigravity headless mode (default OFF since 2026-12-06, switchable)
 
-Per Antigravity Terms §6 and FAQ, Orca defaults `antigravity.delegationMode` to `"headless"` so Antigravity
+**Default changed 2026-12-06 (owner's call):** `antigravity.delegationMode` now defaults to `"orca"`: each
+Antigravity worker opens in its own visible `agy` terminal, orchestrated like any other worker, because a
+headless `agy -p` run shows nothing until it ends and can't be watched or taken over. A finished worker's tab
+shows upstream's "Finished · closes in m:ss" banner with **Keep open** (`orchestration.workerKeepOpen`): kept,
+neither Orca nor the coordinator may close it (`worker-stop` is refused) and the user continues in it. Headless
+stays available for small tasks (`orca config set antigravity.delegationMode headless`). The skill now tells
+coordinators to use `worker-start`, never a hand-run `agy -p` background shell. Defaults live in
+`antigravity-delegation-mode.ts`, `default-global-settings.ts` and `host-owned-settings.ts`.
+
+Originally (per Antigravity Terms §6 and FAQ) Orca defaulted `antigravity.delegationMode` to `"headless"` so Antigravity
 delegation uses only the unmodified `agy` CLI in headless print mode (`agy -p`), on one pinned account, with no
 account rotation and no direct OAuth token calls from Orca. Existing vault data, probe homes, and rewritten-login
 code remain intact; switching back to `"orca"` restores multi-account behavior immediately.
 
 - **Settings (`HostOwnedSettings` + `orca config` CLI + Settings UI):**
-  - `antigravity.delegationMode` (`antigravityDelegationMode`): `'headless'` (default) | `'orca'`.
+  - `antigravity.delegationMode` (`antigravityDelegationMode`): `'orca'` (default) | `'headless'`.
   - `antigravity.headlessAccount` (`antigravityHeadlessAccount`): `'system'` (default, plain `~/.gemini` `agy` login) or one saved vault account id/email.
   - `antigravity.headlessMaxParallel` (`antigravityHeadlessMaxParallel`): integer `1..16` (default `2`) concurrent `agy -p` runs on the pinned account.
   - CLI: `orca config get|set|list` (`src/cli/specs/config.ts`, `src/cli/config/config-handlers.ts`).

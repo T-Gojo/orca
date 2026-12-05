@@ -35,13 +35,13 @@ afterEach(() => {
 })
 
 describe('Antigravity headless mode switch and direct-token guard', () => {
-  it('defaults to headless mode pinned to system with max 2 parallel runs, and switches cleanly to orca', () => {
+  it('defaults to visible terminal (orca) mode, pinned to system with max 2 parallel runs, and switches cleanly', () => {
     expect(resolveAntigravityHeadlessConfig(undefined)).toEqual({
-      delegationMode: 'headless',
+      delegationMode: 'orca',
       headlessAccount: 'system',
       headlessMaxParallel: 2
     })
-    expect(isAntigravityHeadlessMode()).toBe(true)
+    expect(isAntigravityHeadlessMode()).toBe(false)
 
     setAntigravityHeadlessSettingsReader(() => ({
       antigravityDelegationMode: 'orca',

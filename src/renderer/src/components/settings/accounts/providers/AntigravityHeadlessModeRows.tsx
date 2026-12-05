@@ -56,7 +56,7 @@ export function AntigravityHeadlessModeRows({
   })
 
   const isHeadless =
-    modeSetting.setting.state === 'ready' ? modeSetting.setting.value === 'headless' : true
+    modeSetting.setting.state === 'ready' ? modeSetting.setting.value === 'headless' : false
   const pinnedAccount =
     accountSetting.setting.state === 'ready' ? accountSetting.setting.value : 'system'
   const maxParallel = parallelSetting.setting.state === 'ready' ? parallelSetting.setting.value : 2
@@ -82,7 +82,7 @@ export function AntigravityHeadlessModeRows({
               )
             : t(
                 'accounts.antigravity.headlessModeDescription',
-                'Run Antigravity delegation as unmodified agy -p calls on one pinned account with no rotation or direct OAuth token calls. Turn off to restore multi-account Orca mode.'
+                'Off by default: each Antigravity worker gets its own visible agy terminal. Turn on to run workers as unmodified agy -p calls on one pinned account (no live output until each finishes), for small tasks.'
               )
         }
         checked={isHeadless}

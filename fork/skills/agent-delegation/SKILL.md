@@ -55,33 +55,32 @@ Use `ORCA_CLI_COMMAND` if it is set; otherwise `orca-dev` when `ORCA_DEV_REPO_RO
 otherwise `orca`. `ORCA` below stands for that executable. If it cannot run, report the error
 and stop.
 
-## Antigravity headless-only mode (default ON)
+## Antigravity workers: a visible terminal by default
 
-By default (`antigravity.delegationMode = "headless"`), Orca delegates Antigravity tasks using the
-unmodified `agy` CLI in headless print mode (`agy -p ... --output-format json --add-dir <worktree>`)
-instead of spawning an interactive TUI pane on a rewritten login:
+Delegate to Antigravity the same way as to any other agent: `ORCA orchestration worker-start
+--agent antigravity ...` with a self-contained brief. By default (`antigravity.delegationMode =
+"orca"`) Orca opens the worker in its own visible `agy` terminal in the workspace, so the user can
+watch it work. Orchestrate it as usual: wait with `orchestration check --wait`, read it with
+`worker-read`, send follow-ups with `orchestration send --to dispatch:<id>`.
 
-- **One pinned account only, no rotation:** configured by `antigravity.headlessAccount` (default
-  `"system"` = the plain `agy` login in `~/.gemini`, or one saved vault account id/email).
-  `--account auto` and `delegation route` never rotate to a different Antigravity account. If the
-  pinned account is out of quota, route to another agent tier (`kiro`, `codex`, `claude`,
-  `mistral-vibe`, `opencode`) instead of another Antigravity account.
-- **Concurrency cap:** at most `antigravity.headlessMaxParallel` (default `2`) `agy -p` processes
-  run concurrently on the pinned account; extra headless workers queue automatically.
-- **Same orchestration channel:** Orca captures `agy`'s JSON result (`status`, `response`,
-  `conversation_id`, `usage`), stores the full log in Orca's session/archive store, and delivers
-  `worker_done` (or `escalation` on failure) to the Run mailbox so `orchestration check --wait`
-  and `orchestration worker-read` work unchanged.
-- **Follow-ups:** `orchestration send --to dispatch:<id>` resumes the same headless conversation
-  with `agy -p ... --conversation <conversation_id>`.
-- **No direct OAuth token use:** in headless mode, Orca disables direct Google OAuth userinfo calls
-  and probes quota (`agy -p /usage`) ONLY for the pinned account.
-- **How to switch modes:**
-  - CLI: `ORCA config set antigravity.delegationMode orca` (restores multi-account TUI/overlay-home
-    behavior) or `ORCA config set antigravity.delegationMode headless` (re-enables headless-only).
-  - Change pinned account or cap: `ORCA config set antigravity.headlessAccount system|<id|email>`
-    and `ORCA config set antigravity.headlessMaxParallel 2`.
-  - Settings UI: Settings → Accounts → Antigravity → **Headless-only mode (agy -p)**.
+- **Never run `agy -p` yourself in a background shell** to stand in for a worker: it prints nothing
+  until it finishes, the user cannot watch or take it over, and Orca cannot track it. Always go
+  through `worker-start`.
+- **Finished workers close after 2 minutes.** The worker's tab shows "Finished · closes in m:ss"
+  with **Keep open**. If the user chooses Keep open, the worker is theirs: neither Orca nor you may
+  close it, and `worker-stop` is refused. Don't send it more work unless the user asks; start a new
+  worker instead.
+
+### Headless mode (off by default, for small tasks)
+
+`ORCA config set antigravity.delegationMode headless` makes Antigravity workers run as unmodified
+`agy -p ... --output-format json --add-dir <worktree>` calls on one pinned account
+(`antigravity.headlessAccount`, default `"system"`), at most `antigravity.headlessMaxParallel`
+(default 2) at once, with no account rotation and no direct OAuth token calls. There is no terminal
+and no live output; `worker_done` still reaches the Run mailbox, and follow-ups resume with
+`--conversation <id>`. If the pinned account is out of quota, route to another agent tier.
+Switch back with `ORCA config set antigravity.delegationMode orca`, or in Settings → Accounts →
+Antigravity → **Headless-only mode (agy -p)**. Only change the mode when the user asks.
 
 ## 1. Check usage and pick a route
 

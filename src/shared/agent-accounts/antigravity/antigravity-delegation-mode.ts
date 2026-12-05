@@ -6,14 +6,15 @@ import type { GlobalSettings } from '../../settings/global-settings-types'
 export const ANTIGRAVITY_DELEGATION_MODES = ['headless', 'orca'] as const
 export type AntigravityDelegationMode = (typeof ANTIGRAVITY_DELEGATION_MODES)[number]
 
-export const DEFAULT_ANTIGRAVITY_DELEGATION_MODE: AntigravityDelegationMode = 'headless'
+// Fork: a visible agy terminal by default so workers can be watched and kept; headless is opt-in for small tasks.
+export const DEFAULT_ANTIGRAVITY_DELEGATION_MODE: AntigravityDelegationMode = 'orca'
 export const DEFAULT_ANTIGRAVITY_HEADLESS_ACCOUNT = 'system'
 export const DEFAULT_ANTIGRAVITY_HEADLESS_MAX_PARALLEL = 2
 export const ANTIGRAVITY_HEADLESS_MAX_PARALLEL_MIN = 1
 export const ANTIGRAVITY_HEADLESS_MAX_PARALLEL_MAX = 16
 
 export type AntigravityHeadlessSettingsFields = {
-  /** Fork: 'headless' runs unmodified `agy -p` on one pinned account; 'orca' restores multi-account mode. */
+  /** Fork: 'orca' (default) runs workers in a visible agy terminal; 'headless' runs unmodified `agy -p` on one pinned account. */
   antigravityDelegationMode?: AntigravityDelegationMode
   /** Fork: pinned Antigravity account in headless mode ('system' for ~/.gemini, or a saved vault account id/email). */
   antigravityHeadlessAccount?: string
@@ -32,7 +33,7 @@ export function isAntigravityDelegationMode(value: unknown): value is Antigravit
 }
 
 export function resolveAntigravityDelegationMode(value: unknown): AntigravityDelegationMode {
-  return value === 'orca' ? 'orca' : DEFAULT_ANTIGRAVITY_DELEGATION_MODE
+  return value === 'headless' ? 'headless' : DEFAULT_ANTIGRAVITY_DELEGATION_MODE
 }
 
 export function resolveAntigravityHeadlessAccount(value: unknown): string {

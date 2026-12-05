@@ -24,7 +24,7 @@ export const CONFIG_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'key', 'value'],
     positionalArgs: ['key', 'value'],
     notes: [
-      'antigravity.delegationMode: headless (default) or orca.',
+      'antigravity.delegationMode: orca (default, a visible agy terminal per worker) or headless (agy -p).',
       'antigravity.headlessAccount: system (plain ~/.gemini agy login) or a saved vault account id/email.',
       'antigravity.headlessMaxParallel: integer between 1 and 16 (default 2).'
     ],

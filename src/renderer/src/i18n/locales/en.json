@@ -25653,7 +25653,7 @@
       "headlessMaxParallelUpdateFailed": "Could not update Antigravity concurrency cap on {{host}}.",
       "headlessMode": "Headless-only mode (agy -p)",
       "headlessModeUnsupported": "Update Orca on {{host}} to configure Antigravity headless mode.",
-      "headlessModeDescription": "Run Antigravity delegation as unmodified agy -p calls on one pinned account with no rotation or direct OAuth token calls. Turn off to restore multi-account Orca mode.",
+      "headlessModeDescription": "Off by default: each Antigravity worker gets its own visible agy terminal. Turn on to run workers as unmodified agy -p calls on one pinned account (no live output until each finishes), for small tasks.",
       "headlessAccount": "Pinned headless account",
       "headlessAccountDescription": "Only this account is used for headless agy -p runs and quota probes. System uses plain agy in ~/.gemini.",
       "headlessAccountSystem": "System (~/.gemini)",

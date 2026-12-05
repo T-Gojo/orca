@@ -206,7 +206,7 @@ export function buildDefaultSettings(args: {
     antigravityManagedAgyEnabled: true,
     antigravityServerAutoUpdateEnabled: true,
     // Fork: Antigravity headless-only mode defaults on (FORK.md §17).
-    antigravityDelegationMode: 'headless',
+    antigravityDelegationMode: 'orca',
     antigravityHeadlessAccount: 'system',
     antigravityHeadlessMaxParallel: 2,
     floatingTerminalDefaultedForAllUsers: true,

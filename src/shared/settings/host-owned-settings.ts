@@ -46,7 +46,7 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   agentDefaultSurface: 'terminal',
   antigravityGoogleSignIn: 'auto',
   antigravityServerAutoUpdateEnabled: true,
-  antigravityDelegationMode: 'headless',
+  antigravityDelegationMode: 'orca',
   antigravityHeadlessAccount: 'system',
   antigravityHeadlessMaxParallel: 2
 }
