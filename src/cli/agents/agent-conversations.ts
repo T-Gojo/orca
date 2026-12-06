@@ -153,7 +153,8 @@ function formatTool(tool: AgentReadTool): string {
   return `[tool ${tool.name}${tool.state ? `: ${tool.state}` : ''}]`
 }
 
-function formatAgentRead(result: AgentReadResult): string {
+// Fork: exported for `orca peers show` (FORK.md §23).
+export function formatAgentRead(result: AgentReadResult): string {
   const lines = result.entries.map((entry) =>
     entry.shortened
       ? `${formatEntry(entry)}\n[shortened to fit; open it in Orca to see it whole]`

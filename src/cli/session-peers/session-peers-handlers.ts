@@ -28,7 +28,7 @@ import {
 // A prompt hook must answer fast: an unreachable paired machine falls back to this machine's sessions.
 const HOOK_FLEET_TIMEOUT_MS = 4_000
 
-async function readWorkspaces(
+export async function readWorkspaces(
   client: RuntimeClient,
   hook: boolean
 ): Promise<RuntimeWorktreePsResult['worktrees']> {
@@ -50,7 +50,7 @@ async function readWorkspaces(
   return first ?? local()
 }
 
-async function hostLabeler(): Promise<(hostId: string | undefined) => string> {
+export async function hostLabeler(): Promise<(hostId: string | undefined) => string> {
   const environments = await listEnvironments(getDefaultUserDataPath()).catch(() => [])
   const names = new Map<string, string>(
     environments.map((environment): [string, string] => [environment.id, environment.name])
@@ -101,7 +101,7 @@ async function changedSince(
   return { changed, unchanged: peers.length - changed.length, ended, first: false }
 }
 
-function selfFromEnv(): { paneKey?: string; handle?: string; worktreeId?: string } {
+export function selfFromEnv(): { paneKey?: string; handle?: string; worktreeId?: string } {
   const pick = (name: string): string | undefined => process.env[name] || undefined
   return {
     paneKey: pick('ORCA_PANE_KEY'),

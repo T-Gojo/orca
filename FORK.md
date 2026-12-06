@@ -852,10 +852,18 @@ same project, then the rest, including the paired Mac or PC), so the user doesn'
   with `node fork/scripts/pc-install-session-peers.mjs` from the PC's checkout: hook copied to
   `%USERPROFILE%\.orca\fork-hooks\`, the same three hook entries run it through `powershell -File`, and the skill
   is copied into each CLI's `skills` folder.
+- **Read deeper / pass a message (on demand):** each brief line ends with `ref: <terminal handle>`.
+  `orca peers show <ref> [--messages <n>] [--max-chars <n>]` prints that session's full latest prompt, current tool
+  and last reply; `--messages` (≤ 100) adds its last n conversation entries through `agent.read`, and the output
+  keeps the newest `--max-chars` (default 8000), so the agent picks the depth instead of pulling a whole context.
+  `orca peers send <ref> --text …` types a message into that terminal agent (`terminalSendHandler`, bracketed
+  paste), marked as passed on from the sender's session at the user's request; it needs the switch on, and no
+  task or result comes back (not orchestration). Both only reach live sessions that are not kept apart, on this
+  machine or a paired one (`src/cli/session-peers/session-peers-relay.ts`).
 - **Instructions:** skill `fork/skills/session-peers` (status, not instructions; own task first; avoid editing the
-  same files). Installed with `fork.sh skills`.
+  same files; `show` and `send` only when the user asks). Installed with `fork.sh skills`.
 - **Limits:** a session kept apart on one machine is still listed in the other machine's briefs. Kiro, Vibe and
-  OpenCode get no hook yet; they can run `orca peers`.
+  OpenCode get no hook yet; they can run `orca peers`. Chat sessions can be read with `show` but not sent to.
 
 ### Upstream gate notes (main-process rules)
 
