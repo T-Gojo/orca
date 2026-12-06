@@ -5,7 +5,6 @@ import { requestStablePaneFit } from '@/lib/pane-manager/terminal-fit/pane-fit-r
 import { getFitOverrideForPty } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import { isPtyLocked } from '@/lib/pane-manager/mobile-driver-state'
 import { reconcilePtySizeAcrossFrames } from '../../viewport/pty-size-reconcile'
-import { shouldClaimRemoteDesktopViewport } from '../../viewport/remote-desktop-viewport-claim'
 import { deferTerminalGeometryMutationDuringRebuild } from '@/lib/pane-manager/terminal-scroll/terminal-scroll-intent-rebuild'
 
 import type { ConnectPanePtySession } from '../connect-pane-pty-session'
@@ -25,7 +24,6 @@ export function installPtyResizeGeometry(session: ConnectPanePtySession): void {
     ) {
       return
     }
-    const paneGeometryChanged = session.pendingPaneGeometryChanged
     session.pendingPaneGeometryChanged = false
     const currentPtyId = session.transport.getPtyId()
     if (!currentPtyId) {
@@ -62,29 +60,9 @@ export function installPtyResizeGeometry(session: ConnectPanePtySession): void {
     if (!proposed || proposed.cols <= 0 || proposed.rows <= 0) {
       return
     }
-    const priorProposed = session.lastObservedDesktopGrid
     session.lastObservedDesktopGrid = proposed
+    // Fork (FORK.md §24): a layout change here keeps the other device's size; typing or Fit here takes it.
     if (fitOverride.mode === 'remote-desktop-fit') {
-      if (
-        shouldClaimRemoteDesktopViewport({
-          holdMode: fitOverride.mode,
-          prior: priorProposed,
-          current: proposed,
-          paneGeometryChanged,
-          paneVisible: session.deps.isVisibleRef.current,
-          documentVisible: document.visibilityState !== 'hidden',
-          documentFocused: document.hasFocus()
-        })
-      ) {
-        // A focused visible layout change releases parking; update xterm before claiming to avoid rendering the previous owner’s grid.
-        session.suppressViewportClaimTerminalResize = true
-        try {
-          session.pane.terminal.resize(proposed.cols, proposed.rows)
-        } finally {
-          session.suppressViewportClaimTerminalResize = false
-        }
-        session.transport.resize(proposed.cols, proposed.rows, { claim: true })
-      }
       return
     }
     if (isRemoteRuntimePtyId(currentPtyId)) {

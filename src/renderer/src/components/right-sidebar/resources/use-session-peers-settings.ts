@@ -20,6 +20,10 @@ const UNKNOWN: SessionPeersState = { supported: false, enabled: false, muted: ne
 
 type SettingsReply = { settings: SessionPeersSettingsFields & Record<string, unknown> }
 
+function targetFor(environmentId: string | null): RuntimeClientTarget {
+  return environmentId ? { kind: 'environment', environmentId } : { kind: 'local' }
+}
+
 function readState(settings: SettingsReply['settings']): SessionPeersState {
   return {
     supported: 'sessionPeersEnabled' in settings,
@@ -37,14 +41,17 @@ export function useSessionPeersSettings(
   setMuted: (handle: string, mute: boolean) => void
 } {
   const [state, setState] = useState<SessionPeersState>(UNKNOWN)
-  const targetKey = JSON.stringify(target)
+  // A primitive key keeps the effects stable across renders that rebuild an equal target object.
+  const environmentId = target.kind === 'environment' ? target.environmentId : null
 
   useEffect(() => {
     if (!reachable) {
       return
     }
     let cancelled = false
-    void callRuntimeRpc<SettingsReply>(target, 'settings.get', undefined, { background: true })
+    void callRuntimeRpc<SettingsReply>(targetFor(environmentId), 'settings.get', undefined, {
+      background: true
+    })
       .then((reply) => {
         if (!cancelled) {
           setState(readState(reply.settings))
@@ -54,18 +61,16 @@ export function useSessionPeersSettings(
     return () => {
       cancelled = true
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- targetKey covers target by value.
-  }, [targetKey, reachable])
+  }, [environmentId, reachable])
 
   const update = useCallback(
     (patch: SessionPeersSettingsFields, optimistic: SessionPeersState) => {
       setState(optimistic)
-      void callRuntimeRpc<SettingsReply>(target, 'settings.update', patch)
+      void callRuntimeRpc<SettingsReply>(targetFor(environmentId), 'settings.update', patch)
         .then((reply) => setState(readState(reply.settings)))
         .catch(() => {})
     },
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- targetKey covers target by value.
-    [targetKey]
+    [environmentId]
   )
 
   const setEnabled = useCallback(

@@ -29,18 +29,10 @@ export function installPaneViewportClaim(session: ConnectPanePtySession): void {
       session.transport.claimViewport?.(cols, rows)
     }
   }
+  // Fork (FORK.md §24): showing, focusing, waking or re-binding a pane never takes a shared terminal's size
+  // from the device using it; only typing here or Fit here does.
   session.claimPendingVisibleRemoteViewport = (): void => {
-    if (
-      !session.pendingVisibleRemoteViewportClaim ||
-      !session.deps.isVisibleRef.current ||
-      typeof document === 'undefined' ||
-      document.visibilityState === 'hidden' ||
-      typeof document.hasFocus !== 'function' ||
-      !document.hasFocus()
-    ) {
-      return
-    }
-    session.claimViewportForUserActivity()
+    session.pendingVisibleRemoteViewportClaim = false
   }
   session.armVisibleRemoteViewportClaim = (): void => {
     const ptyId = session.transport.getPtyId()

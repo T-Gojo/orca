@@ -865,6 +865,21 @@ same project, then the rest, including the paired Mac or PC), so the user doesn'
 - **Limits:** a session kept apart on one machine is still listed in the other machine's briefs. Kiro, Vibe and
   OpenCode get no hook yet; they can run `orca peers`. Chat sessions can be read with `show` but not sent to.
 
+### 24. Shared terminal size moves only on deliberate input
+
+A terminal has one PTY size, so when the Mac views a PC terminal (or the reverse) one device owns the grid and the
+other shows "Sized for another window · Fit here". Upstream also handed the size over on passive events: a pane
+becoming visible, the window waking, a pane re-binding, any layout change in a focused window, and an instant
+re-claim when the other device took it. Two machines in use flipped it back and forth.
+
+- **Change:** only typing in a pane (non-passive input, `claimViewportForUserActivity`) or **Fit here** takes the
+  size. `claimPendingVisibleRemoteViewport` (`pane-viewport-claim.ts`) only clears its pending flag, and a layout
+  change under `remote-desktop-fit` (`pty-resize-geometry.ts`) keeps the owner's grid; upstream's
+  `remote-desktop-viewport-claim.ts` was removed as unused.
+- **Not changed:** the phone's `mobile-fit` driver lock, the main-process `RemoteDesktopTerminalFloor`, and the chip.
+- **Verified** in dev paired to the PC with focus emulated: before, opening the tab and toggling the sidebar resized
+  the PC's PTY (141x46 → 103x53 / 146x53); after, it stayed 141x46 with the chip until typing claimed it.
+
 ### Upstream gate notes (main-process rules)
 
 - Fork main-process code uses only `fs/promises` (upstream's `main-sync-fs` ratchet). The Kiro vault store is
