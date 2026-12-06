@@ -1,6 +1,16 @@
 import React from 'react'
-import { Bot, Cpu, LoaderCircle, MessagesSquare, SquareTerminal, X } from 'lucide-react'
+import {
+  Bot,
+  Cpu,
+  Link2,
+  Link2Off,
+  LoaderCircle,
+  MessagesSquare,
+  SquareTerminal,
+  X
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import type { MachineResourceRow } from '../../../../../shared/diagnostics/machine-resources-types'
@@ -10,6 +20,7 @@ import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent
 import { canCloseRow, isRowActive } from './machine-resource-actions'
 import { canOpenRow, openRow } from './machine-resource-navigation'
 import type { MachineEntry } from './use-machine-resources'
+import { useSessionPeersSettings } from './use-session-peers-settings'
 
 // Fork (FORK.md §19): one machine's RAM, then what holds it, largest first.
 
@@ -40,6 +51,35 @@ function RowIcon({ row }: { row: MachineResourceRow }): React.JSX.Element {
     return <Bot aria-hidden="true" className={cls} />
   }
   return <SquareTerminal aria-hidden="true" className={cls} />
+}
+
+function PeerToggle({
+  muted,
+  name,
+  onToggle
+}: {
+  muted: boolean
+  name: string
+  onToggle: (mute: boolean) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const label = muted
+    ? t('rightSidebar.resources.connectSession', 'Connect {{name}} to the other sessions', { name })
+    : t('rightSidebar.resources.keepApart', 'Keep {{name}} apart from the other sessions', { name })
+  return (
+    <Button
+      variant={muted ? 'ghost' : 'ghost-muted'}
+      size="icon-xs"
+      aria-label={label}
+      title={label}
+      onClick={(event) => {
+        event.stopPropagation()
+        onToggle(!muted)
+      }}
+    >
+      {muted ? <Link2Off className="text-muted-foreground" /> : <Link2 />}
+    </Button>
+  )
 }
 
 export function MachineResourcesSection({
@@ -73,6 +113,8 @@ export function MachineResourcesSection({
   const rows = data
     ? data.rows.filter((row) => !activeOnly || isRowActive(row, now) || row.kind === 'other-agents')
     : []
+  // Fork (FORK.md §23): this machine's sessions see each other's status; a row can be kept apart.
+  const peers = useSessionPeersSettings(entry.target, data !== null)
   return (
     <section className="border-b border-border/60 px-3 py-2">
       <header className="flex items-baseline justify-between gap-2">
@@ -98,6 +140,18 @@ export function MachineResourcesSection({
             style={{ width: `${Math.min(100, Math.max(0, data.host.memoryUsagePercent))}%` }}
           />
         </div>
+      )}
+      {peers.state.supported && (
+        <label
+          className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"
+          title={t(
+            'rightSidebar.resources.connectSessionsHint',
+            'Each agent session on this machine gets a short note of what the other live sessions (here and on paired machines) are doing, with your next message. Its own task still comes first.'
+          )}
+        >
+          <Switch size="compact" checked={peers.state.enabled} onCheckedChange={peers.setEnabled} />
+          {t('rightSidebar.resources.connectSessions', 'Connect sessions')}
+        </label>
       )}
       {state.status === 'loading' && (
         <p className="py-2 text-xs text-muted-foreground">
@@ -216,6 +270,13 @@ export function MachineResourcesSection({
                     </div>
                   )}
                 </div>
+                {peers.state.enabled && row.kind === 'terminal' && row.handle ? (
+                  <PeerToggle
+                    muted={peers.state.muted.has(row.handle)}
+                    name={row.title}
+                    onToggle={(mute) => row.handle && peers.setMuted(row.handle, mute)}
+                  />
+                ) : null}
                 <span className="w-12 text-right tabular-nums text-muted-foreground">
                   {formatCpu(row.cpu)}
                 </span>

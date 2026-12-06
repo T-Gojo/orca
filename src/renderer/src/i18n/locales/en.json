@@ -31603,7 +31603,11 @@
       "thisMachine": "This {{platform}} ({{hostname}})",
       "thisMachineLoading": "This machine",
       "unreachable": "Can't reach this machine right now.",
-      "updateRequired": "Update Orca on this machine to see its sessions."
+      "updateRequired": "Update Orca on this machine to see its sessions.",
+      "connectSession": "Connect {{name}} to the other sessions",
+      "keepApart": "Keep {{name}} apart from the other sessions",
+      "connectSessionsHint": "Each agent session on this machine gets a short note of what the other live sessions (here and on paired machines) are doing, with your next message. Its own task still comes first.",
+      "connectSessions": "Connect sessions"
     }
   },
   "ecosystem": {

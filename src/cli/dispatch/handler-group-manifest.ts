@@ -10,6 +10,7 @@ import { PLUGIN_HANDLER_GROUPS } from '../plugins/plugin-handler-groups'
 import { HOST_HANDLER_GROUPS } from '../hosts/host-handler-groups'
 import { WORKTREE_HANDLER_GROUPS } from '../workspaces/worktree-handler-groups'
 import { ECOSYSTEM_HANDLER_GROUP } from '../ecosystem/ecosystem-handler-group'
+import { SESSION_PEERS_HANDLER_GROUP } from '../session-peers/session-peers-handler-group'
 
 export type HandlerGroup = {
   name: string
@@ -57,6 +58,7 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     keys: ['delegation usage', 'delegation route', 'delegation advice', 'delegation preferences'],
     load: async () => (await import('../delegation/delegation-handlers.js')).DELEGATION_HANDLERS
   },
+  SESSION_PEERS_HANDLER_GROUP,
   {
     name: 'artifacts',
     keys: [

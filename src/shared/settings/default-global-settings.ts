@@ -209,6 +209,9 @@ export function buildDefaultSettings(args: {
     antigravityDelegationMode: 'orca',
     antigravityHeadlessAccount: 'system',
     antigravityHeadlessMaxParallel: 2,
+    // Fork: session peers brief (FORK.md §23), off until the user connects sessions.
+    sessionPeersEnabled: false,
+    sessionPeersMutedHandles: [],
     floatingTerminalDefaultedForAllUsers: true,
     floatingTerminalCwd: '~',
     floatingTerminalTrustedCwds: [],

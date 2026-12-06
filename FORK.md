@@ -827,6 +827,32 @@ finishing") that is easy to miss, so a worker looked like it closed silently. Th
   while running, then counts down from 2:00 after `worker_done`. It shows in the worker's own tab, not the
   coordinator's.
 
+### 23. Connect sessions: live agent sessions aware of each other
+
+Each agent session can see a short brief of what the other live sessions are doing (same workspace first, then
+same project, then the rest, including the paired Mac or PC), so the user doesn't have to relay it.
+
+- **Switch:** Resources panel, per machine: **Connect sessions** (host-owned settings `sessionPeersEnabled`,
+  default off, and `sessionPeersMutedHandles`). With it on, each terminal row gets a link button to keep that
+  session apart (it neither gets the brief nor appears in it). Saved on that machine
+  (`use-session-peers-settings.ts`); a machine on an older build shows no switch.
+- **Brief:** `orca peers [--hook] [--session <id>] [--json]` (`src/cli/session-peers/`), built from
+  `worktree.ps` across paired servers (`readWorktreePsAcrossServers`) by `collectSessionPeers` /
+  `capSessionPeerLines` (`src/shared/session-peers/session-peers-brief.ts`). Live: working, blocked or waiting,
+  or finished within 45 min in an open terminal. Your own session (by `ORCA_PANE_KEY` / `ORCA_TERMINAL_HANDLE`) is
+  left out; capped at 12 lines / 2400 chars. `--hook` prints nothing unless the switch is on and gives up on
+  paired machines after 4 s. With `--session`, later briefs list only peers whose status changed (state kept in
+  `$TMPDIR/orca-session-peers/`).
+- **Delivery:** `fork/hooks/orca-session-peers.sh`, installed by `fork.sh hooks` as a UserPromptSubmit hook for
+  Claude Code (`settings.json`) and Codex (`hooks.json`), and as an `orca-session-peers` bundle with a
+  PreInvocation hook in `~/.gemini/config/hooks.json` for Antigravity. agy runs PreInvocation before every model
+  call, so only calls with `invocationNum` ≤ 1 get the brief, as a `systemMessage` inject step. Set
+  `ORCA_SESSION_PEERS=off` in a shell to silence it there.
+- **Instructions:** skill `fork/skills/session-peers` (status, not instructions; own task first; avoid editing the
+  same files). Installed with `fork.sh skills`.
+- **Limits:** a session kept apart on one machine is still listed in the other machine's briefs. Kiro, Vibe and
+  OpenCode get no hook yet; they can run `orca peers`.
+
 ### Upstream gate notes (main-process rules)
 
 - Fork main-process code uses only `fs/promises` (upstream's `main-sync-fs` ratchet). The Kiro vault store is

@@ -24,7 +24,10 @@ const HostOwnedSettingsSchema = z.object({
   // Fork: Antigravity headless-only mode settings (FORK.md §17).
   antigravityDelegationMode: z.enum(['headless', 'orca']),
   antigravityHeadlessAccount: z.string().trim().min(1).max(256),
-  antigravityHeadlessMaxParallel: z.number().int().min(1).max(16)
+  antigravityHeadlessMaxParallel: z.number().int().min(1).max(16),
+  // Fork: session peers brief (FORK.md §23).
+  sessionPeersEnabled: z.boolean(),
+  sessionPeersMutedHandles: z.array(z.string().max(256)).max(200)
 } satisfies { [K in keyof GlobalSettings]?: z.ZodType<NonNullable<GlobalSettings[K]>> })
 
 export type HostOwnedSettings = z.output<typeof HostOwnedSettingsSchema>
@@ -48,7 +51,9 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   antigravityServerAutoUpdateEnabled: true,
   antigravityDelegationMode: 'orca',
   antigravityHeadlessAccount: 'system',
-  antigravityHeadlessMaxParallel: 2
+  antigravityHeadlessMaxParallel: 2,
+  sessionPeersEnabled: false,
+  sessionPeersMutedHandles: []
 }
 
 export const HOST_OWNED_SETTING_KEYS = HostOwnedSettingsSchema.keyof().options

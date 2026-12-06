@@ -209,14 +209,14 @@ install_app() {
 # orca-auto-delegation group is dropped first, so Orca's own entries and their positional trust
 # state (~/.codex/config.toml `user_prompt_submit:0:0`) keep their indices.
 merge_user_prompt_submit() {
-  local file="$1" command="$2"
-  node - "$file" "$command" <<'NODE'
+  local file="$1" command="$2" marker="${3:-orca-auto-delegation}"
+  node - "$file" "$command" "$marker" <<'NODE'
 const fs = require('node:fs')
-const [file, command] = process.argv.slice(2)
+const [file, command, marker] = process.argv.slice(2)
 const settings = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
 const hooks = (settings.hooks ??= {})
 const kept = (hooks.UserPromptSubmit ?? []).filter(
-  (group) => !(group.hooks ?? []).some((h) => String(h.command).includes('orca-auto-delegation'))
+  (group) => !(group.hooks ?? []).some((h) => String(h.command).includes(marker))
 )
 kept.push({ hooks: [{ type: 'command', command, timeout: 8 }] })
 hooks.UserPromptSubmit = kept
@@ -280,6 +280,27 @@ install_fork_hooks() {
   chmod +x "$hook"
   merge_user_prompt_submit "$codex_dir/hooks.json" "ORCA_DELEGATION_AGENT=codex /bin/sh \"$hook\""
   echo "Installed auto-delegation hook in $codex_dir/hooks.json (let codex's trust prompt run once)"
+  # Session peers (FORK.md §23): what the other live sessions are doing, when Connect sessions is on.
+  local peers_repo="$REPO_ROOT/fork/hooks/orca-session-peers.sh" dir
+  for dir in "$claude_dir" "$codex_dir"; do
+    cp "$peers_repo" "$dir/hooks/orca-session-peers.sh"
+    chmod +x "$dir/hooks/orca-session-peers.sh"
+    merge_user_prompt_submit "$dir/$([ "$dir" = "$codex_dir" ] && echo hooks.json || echo settings.json)" \
+      "/bin/sh \"$dir/hooks/orca-session-peers.sh\"" orca-session-peers
+  done
+  # Antigravity: its own bundle in ~/.gemini/config/hooks.json, beside Orca's orca-status bundle.
+  local agy_hooks="$HOME/.gemini/config/hooks.json" agy_hook="$HOME/.gemini/config/orca-session-peers.sh"
+  mkdir -p "$HOME/.gemini/config"
+  cp "$peers_repo" "$agy_hook"
+  chmod +x "$agy_hook"
+  node - "$agy_hooks" "ORCA_SESSION_PEERS_AGENT=antigravity /bin/sh \"$agy_hook\"" <<'NODE'
+const fs = require('node:fs')
+const [file, command] = process.argv.slice(2)
+const config = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
+config['orca-session-peers'] = { PreInvocation: [{ type: 'command', command, timeout: 10 }] }
+fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n')
+NODE
+  echo "Installed session peers hook for Claude Code, Codex and Antigravity"
   # Kiro: standalone hook file, mirroring Orca's own ~/.kiro/hooks/orca-agent-status.json shape.
   local kiro_dir="$HOME/.kiro"
   mkdir -p "$kiro_dir/hooks"
