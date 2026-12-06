@@ -812,6 +812,21 @@ Everything here is run from the Mac over `ssh Prasanna@192.168.1.167` (the check
   `DESKTOP-26MMIGB`; a test terminal closed with `terminal.close` must vanish from the rows and free its memory
   (verified 2026-12-05: 16.96 → 16.27 GB, process gone).
 
+### 22. Visible worker auto-close strip
+
+Upstream (044e30f9469, 2026-11-25) shrank the worker auto-close banner to one muted line ("Closes 2 min after
+finishing") that is easy to miss, so a worker looked like it closed silently. The fork brings back the strip:
+
+- `worker-auto-close-banner.tsx` (`// Fork:`): accent strip with a Timer icon while the worker runs
+  ("Orchestration worker running · closes 2 min after it finishes"), warning strip once it finishes
+  ("Orchestration worker finished · closes in m:ss"), and a filled Keep open button. The copy uses new keys
+  `workerAutoClose.stripRunning` / `stripFinished`; upstream's `bannerRunning` / `bannerFinished` stay unused.
+- `PaneTopWarningBanner.tsx`: the countdown line (`BannerProgress`) also draws under full strips, not only the
+  quiet tone.
+- Checked 2026-12-06 in the hidden dev instance over CDP with a Claude and an Antigravity worker: the strip shows
+  while running, then counts down from 2:00 after `worker_done`. It shows in the worker's own tab, not the
+  coordinator's.
+
 ### Upstream gate notes (main-process rules)
 
 - Fork main-process code uses only `fs/promises` (upstream's `main-sync-fs` ratchet). The Kiro vault store is

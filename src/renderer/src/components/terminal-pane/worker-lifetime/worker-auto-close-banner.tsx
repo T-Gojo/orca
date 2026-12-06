@@ -1,3 +1,4 @@
+import { Timer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { workerKeepOpenLabel } from '@/runtime/agent-orchestration/worker-auto-close'
 import type { Translate } from '@/i18n/use-translate'
@@ -26,14 +27,14 @@ export function workerAutoCloseBannerProps(
     <BoundWorkerTitle boundTo={state.boundTo} countdown={countdown} environmentId={environmentId} />
   ) : countdown === null ? (
     t(
-      'components.orchestration.workerAutoClose.bannerRunning',
-      'Closes {{minutes}} min after finishing',
+      'components.orchestration.workerAutoClose.stripRunning',
+      'Orchestration worker running · closes {{minutes}} min after it finishes',
       { minutes: Math.round(WORKER_AUTO_CLOSE_GRACE_MS / 60_000) }
     )
   ) : (
     t(
-      'components.orchestration.workerAutoClose.bannerFinished',
-      'Finished · closes in {{countdown}}',
+      'components.orchestration.workerAutoClose.stripFinished',
+      'Orchestration worker finished · closes in {{countdown}}',
       { countdown }
     )
   )
@@ -47,14 +48,16 @@ export function workerAutoCloseBannerProps(
             'components.orchestration.workerAutoClose.bannerFinishedStatus',
             'Worker finished · closes soon'
           ),
-    tone: 'quiet',
+    // Fork: a visible strip (accent while running, warning while counting down), not upstream's quiet line.
+    tone: state.closesAt === null ? 'accent' : 'warning',
+    icon: Timer,
     title,
     progress:
       state.closesAt === null
         ? undefined
         : (Date.parse(state.closesAt) - nowMs) / WORKER_AUTO_CLOSE_GRACE_MS,
     primaryAction: (
-      <Button type="button" variant="ghost-muted" size="xs-compact" onClick={keepOpen}>
+      <Button type="button" variant="default" size="xs" onClick={keepOpen}>
         {workerKeepOpenLabel(t)}
       </Button>
     )

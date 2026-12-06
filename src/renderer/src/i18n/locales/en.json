@@ -24383,8 +24383,8 @@
     "orchestration": {
       "workerAutoClose": {
         "keepOpen": "Keep open",
-        "bannerRunning": "Closes {{minutes}} min after finishing",
-        "bannerFinished": "Finished · closes in {{countdown}}",
+        "stripRunning": "Orchestration worker running · closes {{minutes}} min after it finishes",
+        "stripFinished": "Orchestration worker finished · closes in {{countdown}}",
         "bannerFinishedStatus": "Worker finished · closes soon",
         "boundRunning": "Closes with {{worker}}",
         "boundFinished": "{{worker}} finished · Closes in {{countdown}}",

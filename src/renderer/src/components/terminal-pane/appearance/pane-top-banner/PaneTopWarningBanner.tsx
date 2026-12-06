@@ -138,7 +138,7 @@ export type PaneTopBannerProps = {
   /** A short label set before the title, e.g. what kind of pane this is. */
   badge?: string
   primaryAction: React.ReactNode
-  /** Quiet tone only: the share of time left, drawn as a line along the bottom edge. */
+  /** The share of time left, drawn as a line along the bottom edge. */
   progress?: number
   onDismiss?: () => void
   onDontShowAgain?: () => void
@@ -170,6 +170,16 @@ function BannerLiveRegion({ announcement }: { announcement: string }): React.JSX
     <span role="status" className="sr-only">
       {primed ? announcement : ''}
     </span>
+  )
+}
+
+function BannerProgress({ progress }: { progress?: number }): React.JSX.Element | null {
+  return progress === undefined ? null : (
+    <span
+      aria-hidden="true"
+      className="absolute inset-x-0 -bottom-px h-0.5 origin-left bg-theme-accent opacity-70 transition-transform duration-1000 ease-linear motion-reduce:transition-none"
+      style={{ transform: `scaleX(${Math.min(1, Math.max(0, progress))})` }}
+    />
   )
 }
 
@@ -212,13 +222,7 @@ export function PaneTopBanner({
         {announcement === undefined ? null : <BannerLiveRegion announcement={announcement} />}
         <p className="min-w-0 flex-1 truncate text-muted-foreground">{title}</p>
         {primaryAction}
-        {progress === undefined ? null : (
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-0 -bottom-px h-0.5 origin-left bg-theme-accent opacity-70 transition-transform duration-1000 ease-linear motion-reduce:transition-none"
-            style={{ transform: `scaleX(${Math.min(1, Math.max(0, progress))})` }}
-          />
-        )}
+        <BannerProgress progress={progress} />
       </div>
     )
   }
@@ -231,7 +235,7 @@ export function PaneTopBanner({
       role={announcement === undefined ? 'status' : undefined}
       // Why pr-24: an agent pane floats four controls (hand off, chat, split, close) over its top-right corner.
       className={cn(
-        '@container border-b py-2 pr-24 pl-3 text-xs',
+        '@container relative border-b py-2 pr-24 pl-3 text-xs',
         toneClasses.stripClass,
         className
       )}
@@ -279,6 +283,7 @@ export function PaneTopBanner({
           ) : null}
         </div>
       </div>
+      <BannerProgress progress={progress} />
     </div>
   )
 }
