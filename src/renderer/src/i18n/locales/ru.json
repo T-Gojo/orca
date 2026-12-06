@@ -4554,10 +4554,6 @@
           },
           "WslHostUnavailableBanner": {
             "turnOn": "Включить"
-          },
-          "RemoteViewportHeldChip": {
-            "sizedElsewhere": "Размер задан другим окном",
-            "fitHere": "Подогнать здесь"
           }
         }
       },

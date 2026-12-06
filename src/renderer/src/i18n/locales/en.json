@@ -5619,10 +5619,6 @@
           "WslHostUnavailableBanner": {
             "turnOn": "Turn on"
           },
-          "RemoteViewportHeldChip": {
-            "sizedElsewhere": "Sized for another window",
-            "fitHere": "Fit here"
-          },
           "legacyRelayBridge": {
             "unreachable": "This terminal is still running on the host under an older version of Orca. Reconnecting to it…"
           }

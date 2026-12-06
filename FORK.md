@@ -865,20 +865,24 @@ same project, then the rest, including the paired Mac or PC), so the user doesn'
 - **Limits:** a session kept apart on one machine is still listed in the other machine's briefs. Kiro, Vibe and
   OpenCode get no hook yet; they can run `orca peers`. Chat sessions can be read with `show` but not sent to.
 
-### 24. Shared terminal size moves only on deliberate input
+### 24. Shared terminal size follows the machine in use, no "Fit here" prompt
 
-A terminal has one PTY size, so when the Mac views a PC terminal (or the reverse) one device owns the grid and the
-other shows "Sized for another window · Fit here". Upstream also handed the size over on passive events: a pane
-becoming visible, the window waking, a pane re-binding, any layout change in a focused window, and an instant
-re-claim when the other device took it. Two machines in use flipped it back and forth.
+A terminal has one PTY size, so when the Mac views a PC terminal (or the reverse) one machine owns the grid.
+Upstream handed the size over on passive events (a pane becoming visible, the window waking, a pane re-binding, any
+layout change in a focused window, an instant re-claim) and showed "Sized for another window · Fit here" on the
+other machine. Each machine keeps its own OS focus, so two machines flipped it back and forth.
 
-- **Change:** only typing in a pane (non-passive input, `claimViewportForUserActivity`) or **Fit here** takes the
-  size. `claimPendingVisibleRemoteViewport` (`pane-viewport-claim.ts`) only clears its pending flag, and a layout
-  change under `remote-desktop-fit` (`pty-resize-geometry.ts`) keeps the owner's grid; upstream's
-  `remote-desktop-viewport-claim.ts` was removed as unused.
-- **Not changed:** the phone's `mobile-fit` driver lock, the main-process `RemoteDesktopTerminalFloor`, and the chip.
-- **Verified** in dev paired to the PC with focus emulated: before, opening the tab and toggling the sidebar resized
-  the PC's PTY (141x46 → 103x53 / 146x53); after, it stayed 141x46 with the chip until typing claimed it.
+- **Who owns the size:** the machine you are actually using. Typing in a pane (`claimViewportForUserActivity`)
+  or a pointerdown in it (listener added in `pane-viewport-claim.ts`) takes it; wheel and scrolling do not.
+  `claimPendingVisibleRemoteViewport` only clears its pending flag, and a layout change under
+  `remote-desktop-fit` (`pty-resize-geometry.ts`) never claims. Nothing claims from focus or visibility state.
+- **The other machine:** `HeldPaneViewportScale` (`terminal-pane/viewport/held-viewport-scale.tsx`, mounted by
+  `TerminalPaneMobileDriverPortals.tsx` where the chip was) shrinks the `.xterm` element with a CSS transform so
+  the owner's grid fits the pane (never enlarged). The fit code measures the parent's computed size and the font's
+  cell size, so the transform does not change proposed grids. The chip, its fixture and its strings are gone.
+- **Not changed:** the phone's `mobile-fit` driver lock and banner, and the main-process `RemoteDesktopTerminalFloor`.
+- **Verified** in dev paired to the PC with focus emulated: opening the tab and a layout change left the PC at
+  141x46 with the view scaled (0.74) and no chip; a click took the size (103x53) and cleared the scale.
 
 ### Upstream gate notes (main-process rules)
 

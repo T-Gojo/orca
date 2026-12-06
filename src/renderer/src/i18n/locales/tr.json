@@ -5456,10 +5456,6 @@
           "WslHostUnavailableBanner": {
             "turnOn": "Aç"
           },
-          "RemoteViewportHeldChip": {
-            "sizedElsewhere": "Başka bir pencereye göre boyutlandı",
-            "fitHere": "Buraya sığdır"
-          },
           "legacyRelayBridge": {
             "unreachable": "Bu terminal, cihazda eski bir Orca sürümü altında çalışmaya devam ediyor. Yeniden bağlanılıyor…"
           }

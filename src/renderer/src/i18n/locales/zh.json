@@ -4884,10 +4884,6 @@
           "WslHostUnavailableBanner": {
             "turnOn": "开启"
           },
-          "RemoteViewportHeldChip": {
-            "sizedElsewhere": "已按其他窗口调整大小",
-            "fitHere": "在此适配"
-          },
           "legacyRelayBridge": {
             "unreachable": "此终端仍在主机上以旧版本 Orca 运行，正在重新连接…"
           }

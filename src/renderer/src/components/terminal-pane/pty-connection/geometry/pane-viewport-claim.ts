@@ -50,7 +50,7 @@ export function installPaneViewportClaim(session: ConnectPanePtySession): void {
       session.pendingVisibleRemoteViewportClaim = true
     }
   }
-  session.unsubscribeFitOverrideChange = onOverrideChange((event) => {
+  const unsubscribeOverrideChange = onOverrideChange((event) => {
     if (event.ptyId !== session.transport.getPtyId()) {
       return
     }
@@ -79,4 +79,11 @@ export function installPaneViewportClaim(session: ConnectPanePtySession): void {
       session.claimPendingVisibleRemoteViewport()
     }
   })
+  // Fork (FORK.md §24): a click in the pane is use of this machine, so it takes the size like typing does.
+  const claimOnPointerDown = (): void => session.claimViewportForUserActivity()
+  session.pane.container.addEventListener('pointerdown', claimOnPointerDown, true)
+  session.unsubscribeFitOverrideChange = (): void => {
+    unsubscribeOverrideChange()
+    session.pane.container.removeEventListener('pointerdown', claimOnPointerDown, true)
+  }
 }
