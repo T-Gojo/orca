@@ -848,6 +848,10 @@ same project, then the rest, including the paired Mac or PC), so the user doesn'
   PreInvocation hook in `~/.gemini/config/hooks.json` for Antigravity. agy runs PreInvocation before every model
   call, so only calls with `invocationNum` ≤ 1 get the brief, as a `systemMessage` inject step. Set
   `ORCA_SESSION_PEERS=off` in a shell to silence it there.
+- **Windows (PC):** `fork/hooks/orca-session-peers.ps1` (same behavior, `-Agent claude|codex|antigravity`), installed
+  with `node fork/scripts/pc-install-session-peers.mjs` from the PC's checkout: hook copied to
+  `%USERPROFILE%\.orca\fork-hooks\`, the same three hook entries run it through `powershell -File`, and the skill
+  is copied into each CLI's `skills` folder.
 - **Instructions:** skill `fork/skills/session-peers` (status, not instructions; own task first; avoid editing the
   same files). Installed with `fork.sh skills`.
 - **Limits:** a session kept apart on one machine is still listed in the other machine's briefs. Kiro, Vibe and
