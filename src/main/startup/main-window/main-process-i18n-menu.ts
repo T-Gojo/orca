@@ -7,6 +7,7 @@ import {
 } from '../../menu/register-app-menu'
 import { zoomDashboardPopoutIfFocused } from '../../window/dashboard-popout-window'
 import { zoomWorkspaceSpaceWindowIfFocused } from '../../window/workspace-space-window'
+import { zoomCompanionHubWindowIfFocused } from '../../window/companion-hub-window'
 import { recordCrashBreadcrumb } from '../../crash-reporting/breadcrumbs/crash-breadcrumb-store'
 import { mainProcessState as state } from '../main-process-state'
 import {
@@ -61,17 +62,29 @@ export async function initializeMainProcessI18nAndMenu(): Promise<void> {
     },
     // Zoom the focused popout rather than changing the main window behind it.
     onZoomIn: () => {
-      if (!zoomDashboardPopoutIfFocused('in') && !zoomWorkspaceSpaceWindowIfFocused('in')) {
+      if (
+        !zoomDashboardPopoutIfFocused('in') &&
+        !zoomWorkspaceSpaceWindowIfFocused('in') &&
+        !zoomCompanionHubWindowIfFocused('in')
+      ) {
         state.mainWindow?.webContents.send('terminal:zoom', 'in')
       }
     },
     onZoomOut: () => {
-      if (!zoomDashboardPopoutIfFocused('out') && !zoomWorkspaceSpaceWindowIfFocused('out')) {
+      if (
+        !zoomDashboardPopoutIfFocused('out') &&
+        !zoomWorkspaceSpaceWindowIfFocused('out') &&
+        !zoomCompanionHubWindowIfFocused('out')
+      ) {
         state.mainWindow?.webContents.send('terminal:zoom', 'out')
       }
     },
     onZoomReset: () => {
-      if (!zoomDashboardPopoutIfFocused('reset') && !zoomWorkspaceSpaceWindowIfFocused('reset')) {
+      if (
+        !zoomDashboardPopoutIfFocused('reset') &&
+        !zoomWorkspaceSpaceWindowIfFocused('reset') &&
+        !zoomCompanionHubWindowIfFocused('reset')
+      ) {
         state.mainWindow?.webContents.send('terminal:zoom', 'reset')
       }
     },

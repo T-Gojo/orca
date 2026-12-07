@@ -99,7 +99,11 @@ function snapshotFromState(
 }
 
 async function currentCandidates(now: number, targetWorktreeId?: string) {
-  const hostEvidence = await collectHostPtyEvidence(useAppStore.getState(), targetWorktreeId)
+  const preState = useAppStore.getState()
+  if (preState.settings?.experimentalAgentHibernation !== true) {
+    return []
+  }
+  const hostEvidence = await collectHostPtyEvidence(preState, targetWorktreeId)
   const freshState = useAppStore.getState()
   // Sample binding ages from the plan’s state so a first-seen pane cannot already qualify as long-idle.
   observeHibernationPtyBindings({

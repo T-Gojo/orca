@@ -18,6 +18,7 @@ import {
   publishWorkspaceViewChanges
 } from './client/settings/runtime-workspace-view-change-events'
 import { syncPRAutoRefreshCadence } from '../github/pull-requests/refresh/pr-auto-refresh-cadence-sync'
+import { registerForkPromptHookRuntime } from '../agent-hooks/server/fork-prompt-hook-queries'
 import { sidebarFactsRuntime } from './sidebar-inputs/orca-runtime-sidebar-temporal'
 import { OrcaRuntimeWithAgentQuestions } from './construction/orca-runtime-agent-questions'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../shared/sidebar-list/feed/sidebar-inputs-switch'
@@ -196,9 +197,11 @@ class OrcaRuntimeService extends OrcaRuntimeWithAgentQuestions {
   listWorkspaceReferences(selector: string, cwd?: string) {
     return this.references.list(selector, cwd)
   }
-
   findWorkspaceReferences(params: RuntimeReferenceFindParams) {
     return this.references.find(params)
+  }
+  notifyRelayHostsChanged(): void {
+    this.emitClientEvent({ type: 'relayHostsChanged' })
   }
 
   constructor(...args: ConstructorParameters<typeof OrcaRuntimeWithAgentQuestions>) {
@@ -216,11 +219,8 @@ class OrcaRuntimeService extends OrcaRuntimeWithAgentQuestions {
     this.botChatTreeIndex = runtimeBotChatTreeIndex(this)
     this.automation.botChat = botGroups.withGroupRoomChats(this, this.automation.botChat)
     syncPRAutoRefreshCadence(this.store)
-  }
-
-  /** What mobileRelay.hosts.list answers changed. */
-  notifyRelayHostsChanged(): void {
-    this.emitClientEvent({ type: 'relayHostsChanged' })
+    // Fork: serve fast loopback prompt-hook queries without Node CLI cold-starts.
+    registerForkPromptHookRuntime(this, this.store)
   }
 
   private structuredAgentAvailability?: ReturnType<typeof installAvailability>
@@ -240,10 +240,9 @@ class OrcaRuntimeService extends OrcaRuntimeWithAgentQuestions {
   publishAgentLaunchTab(
     request: Omit<AgentLaunchTabPublishRequest, 'requestId'>
   ): Promise<AgentLaunchTabPublished> | null {
-    if (!this.notifier?.publishAgentLaunchTab || !this.hasAuthoritativeWindow()) {
-      return null
-    }
-    return this.notifier.publishAgentLaunchTab(request)
+    return this.hasAuthoritativeWindow()
+      ? (this.notifier?.publishAgentLaunchTab?.(request) ?? null)
+      : null
   }
 
   /** The window follows a listed active chat only on its own intent (#5435), so a focused launch names it. */
@@ -254,10 +253,7 @@ class OrcaRuntimeService extends OrcaRuntimeWithAgentQuestions {
   }
 
   /** Retain final verdicts, clear settled ones, and remove withdrawn panes without removing split siblings. */
-  reportAgentLaunchPaneVerdict(
-    pane: AgentLaunchPaneAddress,
-    verdict: AgentLaunchPaneVerdict
-  ): void {
+  reportAgentLaunchPaneVerdict(pane: AgentLaunchPaneAddress, verdict: AgentLaunchPaneVerdict) {
     this.notifier?.agentLaunchPaneVerdict?.({ ...pane, verdict })
   }
 

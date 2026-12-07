@@ -139,6 +139,93 @@ function turnBucket(
 
 const cache = new Map<string, { stamp: string; rollups: UsageSourceRollup[] }>()
 
+export type RustKiroSessionExtract = {
+  path: string
+  stamp: string
+  sessionId: string
+  window: number
+  turns: readonly {
+    ended: string
+    model: string | null
+    credits: number
+    requests: number
+    percent: number
+    userPromptLength: number
+    assistantResponseLength: number
+    loggedChars: number
+    inputTokens: number
+    outputTokens: number
+    cacheTokens: number
+  }[]
+}
+
+export function hydrateKiroUsageCache(
+  entries: Readonly<Record<string, { stamp: string; rollups: UsageSourceRollup[] }>>
+): void {
+  for (const [key, value] of Object.entries(entries)) {
+    if (value && typeof value.stamp === 'string' && Array.isArray(value.rollups)) {
+      cache.set(key, value)
+    }
+  }
+}
+
+export function exportKiroUsageCache(): Record<
+  string,
+  { stamp: string; rollups: UsageSourceRollup[] }
+> {
+  return Object.fromEntries(cache)
+}
+
+export function applyRustKiroExtracts(extracts: readonly RustKiroSessionExtract[]): void {
+  for (const extract of extracts) {
+    const builder = new SourceRollupBuilder()
+    let previousContext: number | null = null
+    for (const t of extract.turns) {
+      const day = getLocalUsageDay(t.ended)
+      if (!day) {
+        continue
+      }
+      const hour = toUtcHourKey(t.ended)
+      const requests = Math.max(t.requests, 1)
+      const context = Math.round(
+        (t.percent / 100) * (extract.window || DEFAULT_CONTEXT_WINDOW_TOKENS)
+      )
+      const startContext = Math.min(previousContext ?? context, context)
+      const promptTokens = Math.round(((startContext + context) / 2) * requests)
+      const freshContext = previousContext === null ? context : context - startContext
+      const newInput = Math.min(
+        promptTokens,
+        freshContext + Math.round(t.userPromptLength / CHARS_PER_TOKEN)
+      )
+      const outputChars = t.loggedChars || t.assistantResponseLength
+      const output = Math.round(outputChars / CHARS_PER_TOKEN)
+      const hasLogged = t.inputTokens + t.outputTokens + t.cacheTokens > 0
+      const inputTokens = hasLogged ? t.inputTokens : newInput
+      const outputTokens = hasLogged ? t.outputTokens : output
+      const cacheTokens = hasLogged ? t.cacheTokens : Math.max(promptTokens - newInput, 0)
+      builder.add(
+        { source: extract.sessionId, home: null, session: extract.sessionId },
+        {
+          day,
+          model: t.model,
+          inputTokens,
+          outputTokens,
+          cacheTokens,
+          reasoningTokens: 0,
+          totalTokens: inputTokens + outputTokens + cacheTokens,
+          activity: requests,
+          credits: t.credits,
+          costUsd: null,
+          ...(hasLogged ? {} : { estimated: true })
+        },
+        hour
+      )
+      previousContext = context
+    }
+    cache.set(extract.path, { stamp: extract.stamp, rollups: builder.build() })
+  }
+}
+
 function stampOf(paths: readonly string[]): string {
   return paths.map((path) => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0).join(':')
 }

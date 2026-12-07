@@ -218,6 +218,7 @@ export function MobileHomeScreen() {
                 {id === 'feed' ? (
                   <MobileHomeFeedTab
                     data={data}
+                    active={id === tab && data.homeFocused}
                     bottomInset={contentBottom}
                     agentHandlers={agentActions.handlers}
                     onSeeAllAgents={seeAllAgents}
@@ -232,6 +233,7 @@ export function MobileHomeScreen() {
                 ) : id === 'bots' ? (
                   <MobileHomeBotsTab
                     data={data}
+                    active={id === tab && data.homeFocused}
                     bottomInset={contentBottom}
                     onNewBot={canCreateBot ? openNewBot : undefined}
                     onOpenBot={openBot}
@@ -239,6 +241,7 @@ export function MobileHomeScreen() {
                 ) : id === 'agents' ? (
                   <MobileHomeAgentsTab
                     data={data}
+                    active={id === tab && data.homeFocused}
                     bottomInset={contentBottom}
                     handlers={agentActions.handlers}
                   />

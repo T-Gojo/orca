@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { link, lstat, mkdir, readFile, readlink, unlink, writeFile } from 'node:fs/promises'
 import { join, win32 } from 'node:path'
 import { promisify } from 'node:util'
+import { readWindowsStartTimesViaRustEngine } from '../../../rust-engine/rust-engine-binary'
 
 const runtimeHostIdentity = `runtime:${randomUUID()}`
 const runtimeProcessIdentity = `runtime:${randomUUID()}`
@@ -219,6 +220,11 @@ async function readProcessIdentity(pid: number): Promise<string | null | undefin
   }
 
   if (process.platform === 'win32') {
+    const rustTimes = await readWindowsStartTimesViaRustEngine([pid])
+    const directStartedAt = rustTimes?.get(pid)
+    if (directStartedAt !== undefined) {
+      return `win32:${pid}:${directStartedAt}`
+    }
     try {
       const { stdout } = await promisify(execFile)(
         getWindowsPowerShellPath(),

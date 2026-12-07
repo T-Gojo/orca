@@ -30,6 +30,11 @@ import {
   trackJournalReaderRetention,
   type JournalReaderRetention
 } from './journal-sql-reader-retention'
+import {
+  awaitJournalGate,
+  evictIdleJournalReaderSlots,
+  JournalSqlReaderIdleReaper
+} from './journal-sql-reader-idle-reaper'
 
 /** Four WAL readers isolate slow pages; each request executes entirely on its assigned connection. */
 export class JournalSqlReaderPool {
@@ -42,6 +47,7 @@ export class JournalSqlReaderPool {
   private sourceRelease?: PromiseWithResolvers<void>
   private forkSlot?: ReaderSlot
   private forkRelease?: PromiseWithResolvers<void>
+  private readonly idleReaper = new JournalSqlReaderIdleReaper()
   private readonly replyCredit = new JournalReaderReplyCredit()
   /** Lifetime totals of readers already replaced, so the pool's totals never go backwards. */
   private readonly replaced = { receivedBytes: 0, consumedBytes: 0, creditWaitsExpired: 0 }
@@ -91,30 +97,7 @@ export class JournalSqlReaderPool {
         throw new Error('journal reader pool is closed')
       }
       throwIfSignalAborted(signal)
-      const current = this.forkRelease.promise
-      await (!signal
-        ? current
-        : new Promise<void>((resolve, reject) => {
-            const aborted = () => {
-              cleanup()
-              reject(signal.reason)
-            }
-            const cleanup = () => signal.removeEventListener('abort', aborted)
-            signal.addEventListener('abort', aborted, { once: true })
-            void current.then(
-              () => {
-                cleanup()
-                resolve()
-              },
-              (error: unknown) => {
-                cleanup()
-                reject(error)
-              }
-            )
-            if (signal.aborted) {
-              aborted()
-            }
-          }))
+      await awaitJournalGate(this.forkRelease.promise, signal)
     }
     throwIfSignalAborted(signal)
     const slot = this.slot(true)
@@ -304,10 +287,24 @@ export class JournalSqlReaderPool {
       )
       this.slots.push(slot)
     }
+    if (!this.closed) {
+      this.idleReaper.schedule(
+        () =>
+          !this.closed &&
+          evictIdleJournalReaderSlots({
+            slots: this.slots,
+            retiring: this.retiring,
+            replaced: this.replaced,
+            forkSlot: this.forkSlot,
+            conversionSlot: this.conversionSlot
+          })
+      )
+    }
     return slot!
   }
 
   close(): Promise<void> {
+    this.idleReaper.cancel()
     this.sourceLease?.abort()
     this.closed = true
     this.forkRelease?.resolve()

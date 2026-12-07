@@ -128,12 +128,12 @@ export function scanMuseUsageFilesViaWorker(
   return scanMuseUsageOnWorker((body) => getSharedClient().scan(body), worktrees, sourceCache)
 }
 
-export function collectAccountSourcesViaWorker(): Promise<{
+export function collectAccountSourcesViaWorker(cacheDir?: string): Promise<{
   kiro: UsageSourceRollup[]
   antigravity: UsageSourceRollup[]
   mistral: UsageSourceRollup[] // Fork: Mistral Vibe session journals (FORK.md §10).
 }> {
-  return getSharedClient().collectAccountSources()
+  return getSharedClient().collectAccountSources(cacheDir)
 }
 
 /** Split source records on the worker; return only report JSON and whether migration occurred. */

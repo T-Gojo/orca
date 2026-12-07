@@ -64,12 +64,12 @@ export class UsageScanWorkerClient {
   }
 
   /** Session usage from agents Orca has no token store for (kiro-cli, agy, mistral-vibe). */
-  async collectAccountSources(): Promise<{
+  async collectAccountSources(cacheDir?: string): Promise<{
     kiro: UsageSourceRollup[]
     antigravity: UsageSourceRollup[]
     mistral: UsageSourceRollup[]
   }> {
-    const value = await this.dispatch({ operation: 'collectAccountSources' })
+    const value = await this.dispatch({ operation: 'collectAccountSources', cacheDir })
     if (value.operation !== 'collectAccountSources') {
       throw new Error(
         `Usage scan worker answered ${value.operation}, expected collectAccountSources`

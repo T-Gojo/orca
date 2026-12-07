@@ -126,9 +126,12 @@ export function refreshDelegationUsageSoon(
   usage: readonly DelegationAccountUsage[],
   now = Date.now()
 ): void {
-  const stale = usage.some(
-    (entry) => entry.readAt === null || now - entry.readAt > STALE_READING_MS
-  )
+  const stale = usage.some((entry) => {
+    if (entry.accountId === null && entry.windows.length === 0 && entry.error === null) {
+      return false
+    }
+    return entry.readAt === null || now - entry.readAt > STALE_READING_MS
+  })
   if (!stale || now - lastBackgroundRefreshAt < STALE_READING_MS) {
     return
   }

@@ -2,6 +2,7 @@ import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab
 import { TabGroupSplitNodeTree } from './TabGroupSplitNodeTree'
 import { WorkspaceTabDragLayer } from './WorkspaceTabDragLayer'
 import { BotHomeChat } from '../bots/BotHomeChat'
+import { useStudioUiSelector } from '../studio/studio-ui-store'
 
 /** Compose main-window chrome around the shared drag scope/tree; other hosts supply their own chrome. */
 export default function TabGroupSplitLayout({
@@ -15,6 +16,9 @@ export default function TabGroupSplitLayout({
   focusedGroupId?: string
   isWorktreeActive: boolean
 }): React.JSX.Element {
+  const hideInnerTabStrip = useStudioUiSelector(
+    (s) => s.shellMode === 'studio' && s.activeDrawer !== 'terminal'
+  )
   return (
     <WorkspaceTabDragLayer worktreeId={worktreeId} enabled={isWorktreeActive}>
       {({ isTabDragActive, hoveredTabInsertion, setDragRootNode }) => (
@@ -35,6 +39,7 @@ export default function TabGroupSplitLayout({
               isWorktreeActive={isWorktreeActive}
               isTabDragActive={isTabDragActive}
               hoveredTabInsertion={hoveredTabInsertion}
+              tabStrip={hideInnerTabStrip ? 'external' : 'attached'}
             />
           </div>
           {isWorktreeActive ? <BotHomeChat workspaceId={worktreeId} /> : null}

@@ -9,8 +9,8 @@ import { bridgeEventEnvelopeBytes } from '../bridge/protocol/bridge-event-envelo
 // A full 4 MiB window drains in about 1.9 seconds at measured xterm speed; allow an order-of-magnitude margin for GC, background tabs and large pastes.
 export const TERMINAL_STREAM_ACK_SILENCE_MS = 20_000
 
-// Bound phone-process memory; at 2.2 MiB/s this backlog drains in about 15 seconds, within the silence bound, so healthy slow pages are paced rather than killed.
-export const TERMINAL_STREAM_MAX_PENDING_BYTES = 32 * 1024 * 1024
+// Bound phone-process memory; at 2.2 MiB/s this backlog drains in ~3.6 seconds while preventing WebView OOMs during runaway bursts.
+export const TERMINAL_STREAM_MAX_PENDING_BYTES = 8 * 1024 * 1024
 
 export type TerminalBacklogEnd = 'ack-silence' | 'pending-ceiling'
 

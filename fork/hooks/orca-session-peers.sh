@@ -15,6 +15,19 @@ if [ "$agent" = antigravity ]; then
 fi
 session=$(printf '%s' "$input" | grep -o '"session_id" *: *"[^"]*"' | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
 key=$(printf '%s' "${session:-${ORCA_PANE_KEY:-}}" | tr -c 'A-Za-z0-9_-' '_' | cut -c1-120)
+# Zero-spawn fast-exit when Connect sessions is off (marker written by AgentHookServer).
+if [ -n "${ORCA_AGENT_HOOK_ENDPOINT-}" ] && [ -f "$(dirname "$ORCA_AGENT_HOOK_ENDPOINT")/session-peers-disabled" ]; then
+  noop
+fi
+if [ -z "${ORCA_CLI_COMMAND-}" ]; then
+  for engine in "${ORCA_RUST_ENGINE_BIN-}" "$HOME/.orca/bin/orca-rust-engine" "/Applications/Orca.app/Contents/MacOS/orca-rust-engine"; do
+    if [ -n "$engine" ] && [ -x "$engine" ]; then
+      "$engine" hook-query session-peers --agent "$agent" ${key:+--session "$key"} 2>/dev/null
+      [ "$?" -eq 0 ] && exit 0
+      break
+    fi
+  done
+fi
 cli=${ORCA_CLI_COMMAND-}
 if [ -z "$cli" ]; then
   if [ -n "${ORCA_DEV_REPO_ROOT-}" ] && command -v orca-dev >/dev/null 2>&1; then cli=orca-dev; else cli=orca; fi

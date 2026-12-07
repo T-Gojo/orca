@@ -14,6 +14,7 @@ import {
   isTrustedMainRendererSender,
   type MainRendererSender
 } from './renderer-requests/main-renderer-sender-trust'
+import { isCompanionHubWindowRenderer } from '../window/companion-hub-window'
 
 let trustedUIRendererWebContentsId: number | null = null
 
@@ -129,5 +130,8 @@ export function registerUIHandlers(
 }
 
 export function isTrustedUIRenderer(sender: MainRendererSender): boolean {
-  return isTrustedMainRendererSender(sender, trustedUIRendererWebContentsId)
+  return (
+    isTrustedMainRendererSender(sender, trustedUIRendererWebContentsId) ||
+    isCompanionHubWindowRenderer(sender)
+  )
 }

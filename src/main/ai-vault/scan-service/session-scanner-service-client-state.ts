@@ -16,7 +16,7 @@ import {
 
 export const AI_VAULT_SERVICE_READY_TIMEOUT_MS = 5_000
 export const AI_VAULT_SERVICE_MAX_CALLS = 16
-export const AI_VAULT_SERVICE_IDLE_TIMEOUT_MS = 10 * 60_000
+export const AI_VAULT_SERVICE_IDLE_TIMEOUT_MS = 2 * 60_000
 export const AI_VAULT_SERVICE_SHUTDOWN_TIMEOUT_MS = 2_000
 
 /** `afterOutOfMemory`: an earlier child exhausted its heap, so this one needs more room. */

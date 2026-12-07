@@ -45,6 +45,7 @@ import { MobileHomeTabHeader, MobileHomeTabHeaderButton } from './MobileHomeTabH
 /** Every agent on every paired desktop, grouped the way the user picked. */
 export function MobileHomeAgentsTab(props: {
   data: MobileHomeData
+  active?: boolean
   bottomInset: number
   handlers: AgentListRowHandlers
 }) {
@@ -286,6 +287,7 @@ export function MobileHomeAgentsTab(props: {
           hostFilter={hostFilter}
           hostStates={data.hostStates}
           allClients={data.allClients}
+          active={props.active}
           first
         />
         <MobileForkBackgroundTasksSection
@@ -294,6 +296,7 @@ export function MobileHomeAgentsTab(props: {
           hostStates={data.hostStates}
           allClients={data.allClients}
           now={now}
+          active={props.active}
           first={false}
         />
         {body}

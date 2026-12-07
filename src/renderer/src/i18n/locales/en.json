@@ -27110,7 +27110,8 @@
       "importGhosttyConfig": "Import Ghostty Config",
       "importKittyConfig": "Import Kitty Config",
       "pickAppIcon": "Choose app icon",
-      "appIconImage": "App icon image"
+      "appIconImage": "App icon image",
+      "companionTitle": "Orca Companion"
     }
   },
   "taskProviders": {
@@ -31570,7 +31571,9 @@
       "learnInputLabel": "Skill topic to distill",
       "learnPlaceholder": "Distill skill topic…",
       "learnBtn": "Distill",
-      "undo": "Undo"
+      "undo": "Undo",
+      "syncNow": "Sync Now",
+      "startEcosystem": "Start Ecosystem"
     },
     "resources": {
       "tab": "Resources",
@@ -31668,6 +31671,120 @@
       "learnedHeading": "Auto-Learned Skills (1-Tap Undo)",
       "noLearnedYet": "Skills distilled by Hermes appear here with instant rollback across all 6 CLIs.",
       "rikuganCardTitle": "Rikugan Personal Brain (On-Demand)"
+    }
+  },
+  "studio": {
+    "returnToStudio": "Studio UI",
+    "drawer": {
+      "reviewTitle": "Review Changes",
+      "filesTitle": "Project Files",
+      "close": "Close panel"
+    },
+    "permission": {
+      "turbo": "Turbo",
+      "auto": "Auto",
+      "ask": "Ask"
+    },
+    "newConversation": {
+      "heading": "Start a conversation with {{agent}}",
+      "subheading": "Runs the official CLI under the hood with unified review, files, subagents, and background tasks.",
+      "openProject": "Open a Project Folder",
+      "placeholder": "Ask anything, or describe what you want to build…"
+    },
+    "composer": {
+      "removeAttachment": "Remove attachment",
+      "attach": "Attach files",
+      "voice": "Voice dictation",
+      "startConversation": "Start conversation",
+      "messageAgent": "Message {{agent}}…",
+      "send": "Send message"
+    },
+    "cliPicker": {
+      "search": "Search all official CLIs…",
+      "installed": "Installed"
+    },
+    "project": {
+      "select": "Project"
+    },
+    "overview": {
+      "ariaLabel": "Conversation overview",
+      "title": "Overview",
+      "moreOptions": "Overview options",
+      "openBoards": "Open Project Boards (Companion)",
+      "openEcosystem": "Open OpenClaw & Hermes Hub",
+      "openBots": "Open Bots & Rooms",
+      "switchWorkbench": "Switch to Classic Workbench",
+      "review": "Review",
+      "files": "Files",
+      "terminal": "Terminal",
+      "plugins": "Plugins",
+      "subagents": "Subagents",
+      "noSubagents": "No active subagents",
+      "stopSubagent": "Stop subagent",
+      "backgroundTasks": "Background Tasks",
+      "noBackgroundTasks": "No running tasks",
+      "toggle": "Toggle Overview"
+    },
+    "sidebar": {
+      "newInProject": "New conversation in {{project}}",
+      "ariaLabel": "Conversations and projects",
+      "collapse": "Collapse sidebar",
+      "back": "Previous conversation",
+      "forward": "Next conversation",
+      "search": "Search conversations",
+      "newConversation": "New Conversation",
+      "automations": "Automations",
+      "plugins": "Plugins",
+      "projects": "Projects",
+      "addProject": "Add project",
+      "filterProjects": "Filter projects",
+      "filterPlaceholder": "Filter projects…",
+      "openFirstProject": "+ Add a project folder",
+      "conversations": "Conversations",
+      "newStandaloneConversation": "New conversation",
+      "settings": "Settings",
+      "openCompanion": "Open Companion Hub (Boards, Hermes & OpenClaw)",
+      "companionShort": "Hub",
+      "companionTooltip": "Open detached Companion app (Boards, OpenClaw & Hermes, Bots, Vault)",
+      "expand": "Expand sidebar"
+    },
+    "bridge": {
+      "connectedTitle": "{{agent}} official CLI connected",
+      "connectedHint": "Send a message below to drive the official CLI directly, or open Terminal in Overview for full interactive TUI control.",
+      "copyReply": "Copy output",
+      "liveOutput": "Official CLI live stream",
+      "openTerminal": "Open raw CLI terminal",
+      "interrupt": "Interrupt CLI"
+    },
+    "header": {
+      "newConversation": "New Conversation",
+      "settings": "Settings",
+      "plugins": "Plugins",
+      "automations": "Automations",
+      "switchCli": "New conversation / Switch CLI",
+      "switchCliTooltip": "New conversation with any official CLI"
+    },
+    "terminalDrawer": {
+      "header": "Live Workspace Terminal",
+      "close": "Close terminal view"
+    }
+  },
+  "companion": {
+    "ecosystem": {
+      "title": "OpenClaw & Hermes Unified Hub"
+    },
+    "nav": {
+      "boards": "Boards & Tasks",
+      "ecosystem": "OpenClaw & Hermes",
+      "bots": "Bots & Rooms",
+      "vault": "AI Vault",
+      "space": "Disk Space",
+      "mobile": "Mobile Pairing"
+    },
+    "title": "Orca Companion",
+    "backToStudio": "Focus Studio IDE",
+    "bots": {
+      "heading": "Bots & Group Rooms"
     }
   }
 }

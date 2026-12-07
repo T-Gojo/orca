@@ -41,6 +41,12 @@ export function warmWindowsConptyOnce(spawnPty: typeof pty.spawn = spawnWarmupPt
       killTimer.unref?.()
       proc.onExit(() => {
         clearTimeout(killTimer)
+        // Fork: explicit kill() after exit releases pty_baton, OpenConsole.exe, and conoutSocketWorker.
+        try {
+          proc.kill()
+        } catch {
+          /* Already disposed. */
+        }
       })
     } catch {
       /* Warmup is optional; real spawns report their own errors. */

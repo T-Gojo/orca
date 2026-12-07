@@ -80,6 +80,71 @@ function accountBucketOfSession(dir: string): string {
 
 const cache = new Map<string, { stamp: string; rollups: UsageSourceRollup[] }>()
 
+export type RustVibeSessionExtract = {
+  dir: string
+  stamp: string
+  sessionId: string
+  model: string | null
+  accountBucket: string
+  deltas: readonly {
+    updatedAt: number
+    inputTokens: number
+    outputTokens: number
+    cacheTokens: number
+  }[]
+}
+
+export function hydrateVibeUsageCache(
+  entries: Readonly<Record<string, { stamp: string; rollups: UsageSourceRollup[] }>>
+): void {
+  for (const [key, value] of Object.entries(entries)) {
+    if (value && typeof value.stamp === 'string' && Array.isArray(value.rollups)) {
+      cache.set(key, value)
+    }
+  }
+}
+
+export function exportVibeUsageCache(): Record<
+  string,
+  { stamp: string; rollups: UsageSourceRollup[] }
+> {
+  return Object.fromEntries(cache)
+}
+
+export function applyRustVibeExtracts(extracts: readonly RustVibeSessionExtract[]): void {
+  for (const extract of extracts) {
+    const builder = new SourceRollupBuilder()
+    for (const delta of extract.deltas) {
+      const day = getLocalUsageDay(new Date(delta.updatedAt).toISOString())
+      const hour = toUtcHourKey(delta.updatedAt)
+      if (!day || !hour) {
+        continue
+      }
+      const totalTokens = delta.inputTokens + delta.outputTokens + delta.cacheTokens
+      if (totalTokens <= 0) {
+        continue
+      }
+      builder.add(
+        { source: extract.sessionId, home: null, session: extract.accountBucket },
+        {
+          day,
+          model: extract.model,
+          inputTokens: delta.inputTokens,
+          outputTokens: delta.outputTokens,
+          cacheTokens: delta.cacheTokens,
+          reasoningTokens: 0,
+          totalTokens,
+          activity: 1,
+          credits: 0,
+          costUsd: null
+        },
+        hour
+      )
+    }
+    cache.set(extract.dir, { stamp: extract.stamp, rollups: builder.build() })
+  }
+}
+
 function stampOf(paths: readonly string[]): string {
   return paths.map((path) => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0).join(':')
 }

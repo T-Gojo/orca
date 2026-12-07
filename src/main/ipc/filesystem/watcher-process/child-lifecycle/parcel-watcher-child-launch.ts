@@ -29,6 +29,7 @@ export function launchWatcherChild(
   let child: ChildProcess
   try {
     child = fork(entryPath, [], {
+      execArgv: ['--max-semi-space-size=4'],
       stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
       env: {
         ...process.env,

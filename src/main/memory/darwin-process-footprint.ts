@@ -1,6 +1,7 @@
 import { access, constants } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { runProcess } from '@orca/process-host'
+import { resolveRustEngineBinaryPath } from '../rust-engine/rust-engine-binary'
 
 // Bundled helper reads phys_footprint via proc_pid_rusage in a few ms, so every 2 s resource poll can use it.
 const HELPER_EXECUTABLE = 'orca-process-footprint'
@@ -75,9 +76,20 @@ async function currentSource(): Promise<FootprintSource> {
     () => true,
     () => false
   )
-  return helperAvailable
-    ? { program: helperPath, args: [], refreshMs: 0, parse: parseHelperFootprints }
-    : TOP_SOURCE
+  if (helperAvailable) {
+    return { program: helperPath, args: [], refreshMs: 0, parse: parseHelperFootprints }
+  }
+  // Fork: use orca-rust-engine darwin-footprints (~6ms) instead of spawning /usr/bin/top (~450ms).
+  const rustEngine = await resolveRustEngineBinaryPath()
+  if (rustEngine) {
+    return {
+      program: rustEngine,
+      args: ['darwin-footprints'],
+      refreshMs: 0,
+      parse: parseHelperFootprints
+    }
+  }
+  return TOP_SOURCE
 }
 
 /** Per-pid physical footprint on macOS, or null when unavailable (callers fall back to RSS). */

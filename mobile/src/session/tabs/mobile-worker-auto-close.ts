@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import * as z from 'zod'
 import { Timer } from 'lucide-react-native'
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
+import { useNow } from '../../hooks/use-now'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
@@ -100,7 +101,8 @@ export function useMobileWorkerAutoClose(
     [key]
   )
   const state = useSyncExternalStore(subscribe, () => readPublishedWorkerAutoClose(key))
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  const ticking = state !== null && !state.kept && state.closesAt !== null
+  const nowMs = useNow(1_000, ticking)
 
   useEffect(() => {
     if (!key || !client || connState !== 'connected' || !subject || !supported) {
@@ -111,16 +113,6 @@ export function useMobileWorkerAutoClose(
       (next) => publishWorkerAutoClose(key, next)
     )
   }, [client, connState, key, supported])
-
-  const ticking = state !== null && !state.kept && state.closesAt !== null
-  useEffect(() => {
-    if (!ticking) {
-      return
-    }
-    setNowMs(Date.now())
-    const interval = setInterval(() => setNowMs(Date.now()), 1_000)
-    return () => clearInterval(interval)
-  }, [ticking])
 
   const keepOpen = useCallback(() => {
     if (key && client && subject) {

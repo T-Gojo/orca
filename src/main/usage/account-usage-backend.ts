@@ -42,7 +42,8 @@ export function forwardAccountUsageRollups(record: AccountUsageRecorder | undefi
 /** Refreshes the token stores (their rollups go out through the listener) and reads kiro-cli/agy logs. */
 export async function collectAccountUsageSources(
   stores: AccountUsageTokenStores,
-  raw: unknown
+  raw: unknown,
+  cacheDir?: string
 ): Promise<AccountSourceRollups> {
   const { force = false, only } = CollectParams.parse(raw ?? {})
   const wanted = (provider: AccountUsageProvider): boolean =>
@@ -58,7 +59,7 @@ export async function collectAccountUsageSources(
         )
     ),
     wanted('kiro') || wanted('antigravity') || wanted('mistral') // Fork: mistral-vibe logs (FORK.md §10).
-      ? collectAccountSourcesViaWorker()
+      ? collectAccountSourcesViaWorker(cacheDir)
       : Promise.resolve({ kiro: [], antigravity: [], mistral: [] })
   ])
   return {

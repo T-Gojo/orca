@@ -13,7 +13,9 @@ import type { LedgerSettings } from './account-usage-source-owners'
 /** The usage backend refreshes the token stores (their rollups reach `record`) and reads kiro/agy logs. */
 type BackendCollector = (request: AccountUsageCollectRequest) => Promise<AccountSourceRollups>
 
-const FIRST_COLLECTION_DELAY_MS = 30_000
+// Fork: defer initial background collection so lazy BackendSupervisor stays cold during startup.
+const FIRST_COLLECTION_DELAY_MS = 5 * 60_000
+const ACTIVITY_EARLY_COLLECTION_MIN_UPTIME_MS = 60_000
 const MIN_COLLECTION_GAP_MS = 10 * 60_000
 // Fork: the collection keeps running after this; waiting longer only made account switches time out.
 const SWITCH_COLLECTION_TIMEOUT_MS = 2_500
@@ -22,6 +24,7 @@ let ledger: AccountUsageLedger | null = null
 let collector: BackendCollector | null = null
 let collecting: Promise<void> | null = null
 let lastCollectedAt = 0
+let installedAt = 0
 
 async function collectThroughBackend(request: AccountUsageCollectRequest): Promise<void> {
   if (!ledger || !collector) {
@@ -67,13 +70,15 @@ export function collectAccountUsage(
  * itself starts land while it runs or within the gap, so they never chain another one.
  */
 export function collectAccountUsageAfterActivity(): void {
-  // lastCollectedAt 0: the startup collection has not run yet and owns the first one.
-  if (
-    !ledger ||
-    collecting ||
-    !lastCollectedAt ||
-    Date.now() - lastCollectedAt < MIN_COLLECTION_GAP_MS
-  ) {
+  const now = Date.now()
+  if (!ledger || collecting) {
+    return
+  }
+  if (!lastCollectedAt) {
+    if (!installedAt || now - installedAt < ACTIVITY_EARLY_COLLECTION_MIN_UPTIME_MS) {
+      return
+    }
+  } else if (now - lastCollectedAt < MIN_COLLECTION_GAP_MS) {
     return
   }
   void collectAccountUsage()
@@ -137,7 +142,12 @@ export function installAccountUsageLedger(
     }
   })
   setBeforeAccountSwitchHook(collectAccountUsageBeforeSwitch)
-  setTimeout(() => void collectAccountUsage(), FIRST_COLLECTION_DELAY_MS).unref()
+  installedAt = Date.now()
+  setTimeout(() => {
+    if (!lastCollectedAt && !collecting) {
+      void collectAccountUsage()
+    }
+  }, FIRST_COLLECTION_DELAY_MS).unref()
   return ledger
 }
 

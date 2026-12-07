@@ -126,7 +126,7 @@ export function createUsageService(host: UsageStoreHost) {
       return stores.claudeUsage.getAutomationRunUsage(automationSchema.parse(params))
     }
     if (privileged && method === ACCOUNT_USAGE_COLLECT_METHOD) {
-      return collectAccountUsageSources(tokenStores, params)
+      return collectAccountUsageSources(tokenStores, params, host.userDataPath)
     }
     if (privileged && method === 'codexUsage:getAutomationRunUsage') {
       return stores.codexUsage.getAutomationRunUsage(automationSchema.parse(params))

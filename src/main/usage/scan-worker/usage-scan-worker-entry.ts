@@ -15,16 +15,9 @@ import {
 import {
   claudeAggregateBucket,
   codexAggregateBucket,
-  openCodeAggregateBucket,
-  tokensPerStep
+  openCodeAggregateBucket
 } from '../account-usage-buckets'
-import { collectKiroCliUsage } from '../../kiro/kiro-cli-session-usage'
-import {
-  collectAntigravityUsage,
-  readAntigravityCliStepCount
-} from '../../antigravity/antigravity-session-usage'
-import { collectAntigravityIdeUsage } from '../../antigravity/antigravity-ide-usage'
-import { collectMistralVibeUsage } from '../../mistral/vibe-session-usage' // Fork: Mistral Vibe (FORK.md §10).
+import { collectForkAccountSources } from '../fork-account-sources-collector'
 import {
   readClaudeUsageSourceCache,
   splitClaudeUsageCacheFile,
@@ -90,15 +83,10 @@ async function runRequest(
     }
   }
   if (request.operation === 'collectAccountSources') {
-    // Why here: agy's SQLite logs and kiro-cli's JSON sessions are read off the main thread too.
-    const antigravity = collectAntigravityUsage()
-    const perStep = tokensPerStep(antigravity, readAntigravityCliStepCount())
+    // Fork: disk-persisted + Rust-accelerated account source collector.
     return {
       operation: 'collectAccountSources',
-      kiro: collectKiroCliUsage(),
-      // The IDE logs steps, not tokens; without CLI logs to measure a rate it is left out.
-      antigravity: perStep ? [...antigravity, ...collectAntigravityIdeUsage(perStep)] : antigravity,
-      mistral: collectMistralVibeUsage() // Fork: cumulative journals, never estimates (FORK.md §10).
+      ...(await collectForkAccountSources(request.cacheDir))
     }
   }
   return runScan(request, onFilesScanned)

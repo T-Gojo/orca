@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
-// Each mounted terminal holds an xterm buffer; three covers a split pair plus the last one left.
-const MOUNTED_TERMINAL_LIMIT = 3
+// Each mounted terminal holds an xterm buffer and WebGL context; two covers a split pair without retaining extra hidden canvases on phones.
+const MOUNTED_TERMINAL_LIMIT = 2
 
 /** Visible terminals, then the most recently visible others, up to the limit; the rest unmount. */
 export function nextMountedTerminalHandles(

@@ -19,7 +19,7 @@ fork change or upstream port.
 | `config/scripts/fork.sh build`          | Package `dist/mac-arm64/Orca.app` from the checkout, versioned `<next upstream patch>-custom.<date>.g<sha>`.                                   |
 | `config/scripts/fork.sh install`        | Replace `/Applications/Orca.app` (quit Orca first), delete staging copy, refresh Dock, and run `skills`, `hooks`, and `mcp`.                   |
 | `config/scripts/fork.sh skills`         | Install `fork/skills/*` (`agent-delegation`, `external-browser-mcp`) to all 6 CLI homes and ensure Vibe `skill_paths`.                         |
-| `config/scripts/fork.sh hooks`          | Install `fork/hooks/orca-auto-delegation.sh` for Claude Code, Codex, and Kiro.                                                                 |
+| `config/scripts/fork.sh hooks`          | Install `~/.orca/bin/orca-rust-engine` and `fork/hooks/orca-auto-delegation.sh` for Claude Code, Codex, and Kiro.                              |
 | `config/scripts/fork.sh mcp`            | Upgrade `browser-use[cli]` and configure `browser-use`, `background-computer-use`, `dusk`, `rikugan`, and `orca-hermes` MCP across all 6 CLIs. |
 | `config/scripts/fork.sh ecosystem`      | Control or sync the Unified Ecosystem (`up`, `down`, `status`, `sync`, `ask`, `review`, `learn`).                                              |
 | `config/scripts/fork.sh mobile-build`   | Run `expo prebuild` and Gradle `assembleRelease` (`arm64-v8a` by default; `ORCA_ANDROID_ARCHS=all` for all ABIs).                              |
@@ -782,7 +782,7 @@ Everything here is run from the Mac over `ssh Prasanna@192.168.1.167` (the check
 - **Build:** `git pull --ff-only origin main`, then (as the user) `pnpm install --frozen-lockfile` and `pnpm run build`.
   Packaging (`pnpm run ensure:electron-runtime` + `pnpm exec electron-builder --config
   config/electron-builder.config.cjs --dir`) fails with EBUSY while anything runs from `dist\win-unpacked`, so stop
-  Orca's processes there first (ask the owner before quitting Orca). The daemon in
+  Orca's processes there first (no confirmation needed after development; see `AGENTS.md`). The daemon in
   `%LOCALAPPDATA%\Orca\daemon-host-profiles` keeps terminals alive across the restart; leave it running.
 - **Launch:** the same user task with `Start-Process dist\win-unpacked\Orca.exe`. Never launch it from SSH or with
   `ORCA_BACKGROUND_LAUNCH=1` (a hidden copy would hold the single-instance lock; §19's handover fixes later launches).
@@ -791,9 +791,9 @@ Everything here is run from the Mac over `ssh Prasanna@192.168.1.167` (the check
   Limited) that runs the script; wait for the case-sensitive `^DONE ` line in `%USERPROFILE%\orca-build.log`
   (pnpm also prints "Done in …"), check `QUIT_DONE remaining=0`, `BUILD_EXIT 0` and `PACK_EXIT 0`, then
   `Unregister-ScheduledTask OrcaBuild`. The script closes Orca's window, force-stops anything still running from
-  `dist\win-unpacked` after 30 s (the terminal daemon lives elsewhere and keeps terminals), and relaunches Orca.
-  Ask the owner before running it while Orca is open. Takes about 10 minutes.
-- **Mac install (quit → install → relaunch):** `config/scripts/fork.sh build`, then (with the owner's OK)
+  `dist\win-unpacked` after 30 s (the terminal daemon lives elsewhere and keeps terminals), and relaunches Orca
+  automatically without needing owner confirmation. Takes about 10 minutes.
+- **Mac install (quit → install → relaunch, no confirmation needed):** `config/scripts/fork.sh build`, then
   `osascript -e 'tell application "Orca" to quit'`, wait until `/Applications/Orca.app/Contents/MacOS/Orca` has
   exited, `config/scripts/fork.sh install`, and `open -g /Applications/Orca.app` (opens without taking focus).
 - **Per-account login folders on Windows:** each Antigravity/Kiro account worker gets an overlay home mirroring
@@ -883,6 +883,110 @@ other machine. Each machine keeps its own OS focus, so two machines flipped it b
 - **Not changed:** the phone's `mobile-fit` driver lock and banner, and the main-process `RemoteDesktopTerminalFloor`.
 - **Verified** in dev paired to the PC with focus emulated: opening the tab and a layout change left the PC at
   141x46 with the view scaled (0.74) and no chip; a click took the size (103x53) and cleared the scale.
+
+### 25. Cross-platform Rust accelerator (`orca-rust-engine`) and Desktop/Windows/Mobile RAM & CPU budget
+
+Replaces Orca's highest-frequency background subprocesses, cold disk scans, and polling loops across macOS,
+Windows/WSL, Linux, and Mobile with a zero-C-dependency Rust helper binary (`native/orca-rust-engine`) plus
+persistent cache and lifecycle fixes:
+
+- **Fork files:**
+  - `native/orca-rust-engine/` (`Cargo.toml`, `.cargo/config.toml`, `build.rs`, `app.manifest`, `src/main.rs`,
+    `src/process_metrics.rs`, `src/cow_clone.rs`, `src/git_probe.rs`, `src/hook_client.rs`, `src/usage_scanner.rs`):
+    standalone native helper (~490 KB stripped LTO binary) targeting `darwin-{arm64,x64}`, `win32-{x64,arm64}`
+    (static CRT `+crt-static`), and `linux-{x64,arm64}` (preferring static `musl`).
+    - `process-metrics [--names]` / `darwin-footprints`: Win32 `CreateToolhelp32Snapshot` + `K32GetProcessMemoryInfo`
+      - `GetProcessTimes` (<2 ms vs ~1,000 ms + 70 MB `powershell.exe Get-CimInstance`), macOS `libproc`
+        `proc_pid_rusage` (~7 ms vs ~500 ms `/usr/bin/top -l 1`), and Linux `/proc`.
+    - `cow-clone <src> <dst>`: atomic O(1) Copy-on-Write worktree cache cloning via macOS `clonefile(2)` and Linux
+      `ioctl(FICLONE)` (Worktrunk `wt`-style instant `node_modules` / `target` / `.venv` sharing without 50,000-file
+      JS `lstat` walks or `df` + `diskutil` + `cp -Rc` spawns).
+    - `git-probe <worktreePath>`: zero-spawn `.git`/worktree/HEAD/packed-refs/config `textconv` & `submodule.recurse`
+      inspector.
+    - `hook-query <delegation-advice|session-peers>`: sub-2 ms loopback HTTP client against `AgentHookServer`
+      (plus `<0.1 ms` `session-peers-disabled` marker fast-exit), eliminating two ~570 ms / 36 MB Node CLI cold-starts
+      on every agent prompt.
+    - `scan-fork-usage`: multi-threaded `std::thread::scope` parallel scanner for uncached Kiro `.json`/`.jsonl` and
+      Mistral Vibe `journal/*.jsonl` usage logs.
+  - `config/scripts/native-build/build-orca-rust-engine.mjs`: SHA-256 fingerprinted builder enforcing Windows static
+    CRT and Linux `GLIBC_2.31` floor checks.
+  - `src/main/rust-engine/rust-engine-binary.ts`: Electron-free async binary locator and runner (`fs/promises` +
+    `@orca/process-host`) usable from main, utility processes, worker threads, and `orcad`.
+  - `src/main/usage/fork-account-sources-collector.ts`: persists Kiro, Antigravity CLI (including
+    `conversation_summaries.db` `step_count` by DB+WAL mtime), Antigravity IDE, and Mistral Vibe mtime stamps across
+    60 s `UsageScanWorkerClient` teardowns to `<userDataPath>/orca-fork-account-sources-cache-v1.json`, stopping the
+    every-10-minute 3.8 GB cold disk re-read.
+  - `src/main/agent-hooks/server/fork-prompt-hook-queries.ts`: loopback `/hook-query/delegation-advice` and
+    `/hook-query/session-peers` routes + `session-peers-disabled` marker management.
+  - `src/main/git/source-control/comparisons/immutable-oid-diff-cache.ts`: 64-entry / 8M-char `BoundedMap` caching
+    commit and resolved-OID branch diffs so historical commits and merge-base comparisons don't re-spawn `git diff`.
+- **Hooks in upstream and fork files:**
+  - Packaging & build: `package.json` (`build:rust-engine`), `build-native-for-platform.mjs`,
+    `ensure-native-runtime.mjs`, `config/electron-builder.config.cjs` (signs `Contents/MacOS/orca-rust-engine` on
+    macOS and bundles `resources/bin/orca-rust-engine[.exe]` on Windows/Linux), `config/scripts/fork.sh`,
+    `fork/hooks/orca-auto-delegation.sh`, `fork/hooks/orca-session-peers.{sh,ps1}`.
+  - Desktop CPU/RAM & Git: `account-usage-collection.ts` (defers startup collection `30 s → 5 m`),
+    `delegation-service.ts` (ignores untracked `'System default'` placeholder rows in `refreshDelegationUsageSoon` so
+    multi-account usage isn't force-refreshed every 5 minutes), `worktree-apfs-clone.ts` + `worktree-symlinks.ts`,
+    `textconv-driver.ts` (skips `git check-attr` when stamped git config defines no `diff.*.textconv`),
+    `submodule-paths.ts` (60 s `.gitmodules` `ENOENT` cache), `submodule-restore-recurse.ts`, `branch-diff.ts` +
+    `commit-diff.ts` + `git-read-cache-invalidation.ts`, `filesystem-watcher-ignore.ts` (`target` and `.venv` in top-8
+    FSEvents kernel exclusions), `workspace-space-repo-scan.ts`, `darwin-process-footprint.ts`,
+    `AppWorkspaceShell.tsx` (lazy-mounts `EcosystemWorkspacePage` only when opened),
+    `agent-hibernation-coordinator.ts` (skips 60 s PTY sweeps when hibernation is off),
+    `terminal-webgl-hidden-retention.ts` (`6 → 2` hidden WebGL contexts), `parcel-watcher-child-launch.ts`
+    (`--max-semi-space-size=4`), `session-scanner-service-client-state.ts` (`10 m → 2 m` AI Vault idle timeout),
+    `journal-sql-reader-pool.ts` (60 s idle SQLite worker reaper).
+  - Windows & WSL: `windows-process-resource-collector.ts`, `windows-conpty-warmup.ts` (`proc.kill()` on warmup exit to
+    stop leaking `OpenConsole.exe` + `conoutSocketWorker`), `agent-session-process-identity-probe.ts` and
+    `managed-hook-owner-identity.ts` (`readWindowsProcessCreationTime(pid)` O(1) single-PID handle query),
+    `local-workspace-platform-port-scanner.ts` (`partitionListenersNeedingMetadata` on Windows `netstat`),
+    `filesystem-watcher-wsl.ts` (frame-equality fast skip), `wsl-git-read-environment.ts` +
+    `wsl-command-resolution.ts` (forwards `XDG_CONFIG_HOME` / `LD_LIBRARY_PATH` instead of degrading to login shells).
+  - Mobile (`mobile/src/`): `MobileForkBackgroundTasksSection.tsx` and `MobileForkEcosystemSection.tsx` (gated on
+    active tab + `homeFocused` + foreground `useAppActive()`), `mounted-terminal-lru.ts` (`3 → 2`),
+    `bridge-terminal-output-backlog.ts` (`32 MiB → 8 MiB`), `mobile-native-chat-stream-frame.ts`
+    (`boundNativeChatWindow` on `snapshot`/`replacement`), `mobile-worker-auto-close.ts` (`useNow(1_000, ticking)`),
+    `mobile-web-bundle-fetch.ts` (lazy window buffer allocation + immediate release after inflate).
+
+### 26. Antigravity-styled Universal CLI Studio Shell & Detached Companion Hub (`?app=companion`)
+
+Makes Orca's primary desktop window a calm, conversation-first 3-column Antigravity-style Studio UI powered by all 44
+official CLIs under the hood, while detaching non-IDE operational surfaces (Project Boards/Tasks, OpenClaw & Hermes
+Unified Ecosystem, Bots & Rooms, AI Vault, Disk Space, Mobile Pairing) onto a separate connected application route and
+standalone Electron window (`Orca Companion`):
+
+- **Fork files:**
+  - `src/renderer/src/assets/studio-shell.css`: semantic light/dark Studio tokens (`--studio-canvas`,
+    `--studio-sidebar`, `--studio-card`, `--studio-composer`, `--studio-user-bubble`, `--studio-send-accent`) and
+    scoped `[data-studio-shell='true']` overrides harmonizing `NativeChatView` across every official CLI.
+  - `src/renderer/src/components/studio/` (`studio-ui-store.ts`, `studio-cli-launch.ts`, `StudioSidebar.tsx`,
+    `StudioProjectConversations.tsx`, `StudioNewConversationStage.tsx`, `StudioPtyCliConversationView.tsx`,
+    `StudioOverviewCard.tsx`, `StudioContextualDrawer.tsx`, `StudioWorkspaceShell.tsx`):
+    - **Left Sidebar (`248 px`):** `+ New Conversation`, `Automations`, `Plugins`, `Projects` tree with nested
+      conversation threads (2×2 subagent cluster glyph & relative age), standalone `Conversations`, `Settings`, and
+      `Hub ↗` launcher.
+    - **Center Conversation Canvas:** `project / Conversation Title` breadcrumb + official CLI badge, universal
+      official-CLI composer (`Antigravity` `agy acp`, `Claude Code`, `Codex`, `Kiro`, `Mistral Vibe`, `Cursor`,
+      `Copilot`, `OpenCode`, `Hermes`, `Grok`, `Aider`, etc., plus `Turbo / Auto / Ask` permission mapping), routing
+      the 24 structured/transcript CLIs through `NativeChatView` and the remaining 20 TUI-only CLIs through
+      `StudioPtyCliConversationView` backed by their live official CLI PTY.
+    - **Right Floating `Overview` Card (`264 px`):** contextual `Review` (diffs), `Files`, on-demand `Terminal`, and
+      `Plugins ›` drawers, above live `Subagents` and `Background Tasks` lists (with an option in `⋮` to toggle Classic
+      Workbench).
+  - `src/shared/ui-chrome/companion-route.ts`, `src/main/window/companion-hub-window.ts`,
+    `src/main/ipc/companion-hub/companion-hub-ipc.ts`, `src/preload/api/window-ui/companion-hub-bridge.ts`,
+    `src/renderer/src/components/companion-hub/CompanionHubShell.tsx`,
+    `src/renderer/src/app-shell/StudioOrCompanionShellGate.tsx`: detached `Orca Companion` route
+    (`?app=companion&section=boards|ecosystem|bots|vault|space|mobile`) and standalone `BrowserWindow` sharing live IPC
+    and runtime state with Studio.
+- **Hooks in upstream files:**
+  - `src/renderer/src/assets/main.css`, `src/renderer/src/app-shell/AppWorkspaceShell.tsx`,
+    `src/renderer/src/components/status-bar/StatusBar.tsx`,
+    `src/renderer/src/components/tab-group/TabGroupSplitLayout.tsx`,
+    `src/renderer/src/components/terminal/workbench/TerminalTitlebarTabs.tsx`, `src/preload/api-types.ts`,
+    `src/preload/index.ts`, `src/main/ipc/ui.ts`, `src/main/ipc/register-core-handlers/register-core-handlers.ts`,
+    `src/main/startup/main-window/main-process-i18n-menu.ts`.
 
 ### Upstream gate notes (main-process rules)
 

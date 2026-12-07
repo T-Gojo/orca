@@ -37,6 +37,7 @@ import { registerNotebookHandlers } from '../notebook'
 import { registerOnboardingHandlers } from '../onboarding'
 import { registerDashboardPopoutHandlers } from '../dashboard/dashboard-popout'
 import { registerWorkspaceSpaceWindowHandlers } from '../workspace-space/workspace-space-window'
+import { registerCompanionHubWindowHandlers } from '../companion-hub/companion-hub-ipc'
 import { registerTerminalPreviewHandlers } from '../terminal-views/terminal-preview'
 import { registerDeveloperPermissionHandlers } from '../developer-permissions/developer-permissions'
 import { registerComputerUsePermissionHandlers } from '../computer-use-permissions'
@@ -179,6 +180,7 @@ export async function registerCoreHandlers(
     registerOnboardingHandlers(store)
     registerDashboardPopoutHandlers(store, keybindings)
     registerWorkspaceSpaceWindowHandlers(store)
+    registerCompanionHubWindowHandlers(store)
     registerTerminalPreviewHandlers(runtime)
     registerDeveloperPermissionHandlers()
     // Diagnostics and telemetry register independent channels and keep separate data paths.

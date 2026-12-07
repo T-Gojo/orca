@@ -9,6 +9,11 @@ import {
   readGitBlobAtOidPath,
   type GitBlobReadResult
 } from '../diffs/git-blob-read'
+import {
+  getCachedImmutableOidDiff,
+  isImmutableCommitOid,
+  setCachedImmutableOidDiff
+} from './immutable-oid-diff-cache'
 
 export async function getCommitDiff(
   worktreePath: string,
@@ -20,17 +25,26 @@ export async function getCommitDiff(
   },
   options: GitRuntimeOptions = {}
 ): Promise<GitDiffResult> {
-  return gitDiffReadDedupe.run(
-    stableInFlightKey([
-      'commitDiff',
-      worktreePath,
-      args.commitOid,
-      args.parentOid ?? null,
-      args.filePath,
-      args.oldPath ?? null,
-      ...gitRuntimeOptionsKey(options)
-    ]),
-    () => loadCommitDiff(worktreePath, args, options)
+  const key = stableInFlightKey([
+    'commitDiff',
+    worktreePath,
+    args.commitOid,
+    args.parentOid ?? null,
+    args.filePath,
+    args.oldPath ?? null,
+    ...gitRuntimeOptionsKey(options)
+  ])
+  const cacheable =
+    isImmutableCommitOid(args.commitOid) &&
+    (!args.parentOid || isImmutableCommitOid(args.parentOid))
+  if (cacheable) {
+    const cached = getCachedImmutableOidDiff(key)
+    if (cached) {
+      return cached
+    }
+  }
+  return gitDiffReadDedupe.run(key, () =>
+    loadCommitDiff(worktreePath, args, options, cacheable ? key : null)
   )
 }
 
@@ -42,7 +56,8 @@ async function loadCommitDiff(
     filePath: string
     oldPath?: string
   },
-  options: GitRuntimeOptions
+  options: GitRuntimeOptions,
+  cacheKey: string | null
 ): Promise<GitDiffResult> {
   try {
     const leftPath = args.oldPath ?? args.filePath
@@ -57,7 +72,7 @@ async function loadCommitDiff(
       readGitBlobAtOidPath(worktreePath, args.commitOid, args.filePath, options, conversion)
     ])
 
-    return buildDiffResult(
+    const result = buildDiffResult(
       leftBlob.content,
       rightBlob.content,
       leftBlob.isBinary,
@@ -65,6 +80,10 @@ async function loadCommitDiff(
       args.filePath,
       leftBlob.tooLarge === true || rightBlob.tooLarge === true
     )
+    if (cacheKey && !leftBlob.failed && !rightBlob.failed) {
+      setCachedImmutableOidDiff(cacheKey, result)
+    }
+    return result
   } catch {
     return {
       kind: 'text',

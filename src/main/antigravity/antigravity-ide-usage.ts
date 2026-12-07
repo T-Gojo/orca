@@ -94,7 +94,19 @@ function readIdeConversations(dbPath: string): IdeConversation[] {
   }
 }
 
-let cached: { stamp: number; conversations: IdeConversation[] } | null = null
+export type PersistedAntigravityIdeCache = { stamp: number; conversations: IdeConversation[] }
+
+let cached: PersistedAntigravityIdeCache | null = null
+
+export function hydrateAntigravityIdeUsageCache(entry: PersistedAntigravityIdeCache | null): void {
+  if (entry && typeof entry.stamp === 'number' && Array.isArray(entry.conversations)) {
+    cached = entry
+  }
+}
+
+export function exportAntigravityIdeUsageCache(): PersistedAntigravityIdeCache | null {
+  return cached
+}
 
 /**
  * The Antigravity IDE logs no tokens, only how many steps each conversation took. Tokens are

@@ -22,11 +22,22 @@ case "$input" in
 esac
 [ -z "$key" ] || [ ! -f "$marks/$key" ] || exit 0
 
+agent="${ORCA_DELEGATION_AGENT:-claude}"
+# Fast native Rust path (<2ms via loopback HTTP); falls back to Node CLI only on exit 2.
+if [ -z "${ORCA_CLI_COMMAND-}" ]; then
+  for engine in "${ORCA_RUST_ENGINE_BIN-}" "$HOME/.orca/bin/orca-rust-engine" "/Applications/Orca.app/Contents/MacOS/orca-rust-engine"; do
+    if [ -n "$engine" ] && [ -x "$engine" ]; then
+      "$engine" hook-query delegation-advice --agent "$agent" ${key:+--session "$key"} 2>/dev/null
+      rc=$?
+      [ "$rc" -eq 0 ] && exit 0
+      break
+    fi
+  done
+fi
 cli=${ORCA_CLI_COMMAND-}
 if [ -z "$cli" ]; then
   if [ -n "${ORCA_DEV_REPO_ROOT-}" ] && command -v orca-dev >/dev/null 2>&1; then cli=orca-dev; else cli=orca; fi
 fi
-agent="${ORCA_DELEGATION_AGENT:-claude}"
 # Vibe reads pre_agent stdout only as a JSON object; plain text counts as a failed hook.
 if [ "$agent" = mistral-vibe ]; then
   advice=$($cli delegation advice --agent "$agent" ${key:+--session "$key"} 2>/dev/null ||

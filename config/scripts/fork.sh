@@ -147,6 +147,8 @@ build() {
   pnpm run build:computer-macos
   pnpm run build:keyboard-layout-macos
   pnpm run build:notification-status-macos
+  pnpm run build:process-footprint-macos
+  pnpm run build:rust-engine
   pnpm run ensure:electron-runtime
   # Why ad-hoc: a stray keychain certificate would otherwise be picked up and need Apple's timestamp server.
   CSC_IDENTITY_AUTO_DISCOVERY=false ORCA_BUILD_COMMIT="$(git rev-parse --short=12 HEAD)" \
@@ -262,6 +264,12 @@ NODE
 # Registers the auto-delegation hook (FORK.md §8) for every coordinator CLI, next to Orca's own hooks.
 install_fork_hooks() {
   local hook_repo="$REPO_ROOT/fork/hooks/orca-auto-delegation.sh" hook
+  local rust_bin="$REPO_ROOT/native/orca-rust-engine/.build/darwin-$(uname -m | sed 's/x86_64/x64/')/orca-rust-engine"
+  if [[ -x "$rust_bin" ]]; then
+    mkdir -p "$HOME/.orca/bin"
+    cp "$rust_bin" "$HOME/.orca/bin/orca-rust-engine"
+    chmod +x "$HOME/.orca/bin/orca-rust-engine"
+  fi
   # Claude Code (agent defaults to claude, so the settings entry needs no env prefix).
   local claude_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
   mkdir -p "$claude_dir/hooks"

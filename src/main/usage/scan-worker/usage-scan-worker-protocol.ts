@@ -47,7 +47,7 @@ export type UsageScanWorkerRequestBody =
   | UsageScanWorkerScanBody
   | ({ operation: 'splitCacheFile' } & UsageCacheSplitRequest)
   // Fork: no providerId, so the scheduler runs one collection at a time beside provider scans.
-  | { operation: 'collectAccountSources'; providerId?: undefined }
+  | { operation: 'collectAccountSources'; providerId?: undefined; cacheDir?: string }
 
 export type UsageScanWorkerRequest = UsageScanWorkerRequestBody & { id: number }
 

@@ -25,6 +25,10 @@ import { CLAUDE_AGENT_VIEW_PATH } from '../../../shared/agent-hook-listener/prov
 
 import type { HookServerStartOptions, NormalizedLocalHook } from './server-types'
 import { withPrefetchedRolloutReads } from '../../../shared/agent-hook-listener/providers/codex/codex-rollout-prefetch-scope'
+import {
+  noteForkPromptHookEndpointDir,
+  tryRespondForkPromptHookQuery
+} from './fork-prompt-hook-queries'
 
 export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStatusLineModel {
   private readonly startup = new AgentHookStartup()
@@ -63,6 +67,8 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
     }
     if (this.endpointDir) {
       void this.restoreClaudeAgentViews(join(this.endpointDir, 'claude-agent-views.json'))
+      // Fork: sync fast session-peers-disabled marker alongside hook endpoint.
+      noteForkPromptHookEndpointDir(this.endpointDir)
     }
     const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
       if (req.method !== 'POST') {
@@ -101,6 +107,10 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
               ...(claim === 'pending' ? { pending: true } : {})
             })
           )
+          return
+        }
+        // Fork: fast loopback prompt-hook queries (orca-rust-engine hook-query).
+        if (await tryRespondForkPromptHookQuery(pathname, body, res)) {
           return
         }
         if (!isStatusCurrent()) {
@@ -262,6 +272,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
     this.clearAllTranscriptPolls()
     this.claudeOwedNotificationExpiry.clearAll()
     this.endpointDir = null
+    noteForkPromptHookEndpointDir(null)
     this.endpointFilePathCache = null
     this.endpointFileWritten = false
     this.setStatusFilePath(null)

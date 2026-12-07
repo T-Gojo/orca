@@ -63,7 +63,7 @@ export type MobileWebBundleFetchResult = {
 type AssetReassembly = {
   readonly entry: MobileWebBundleAssetRead
   readonly stream: MobileWebBundleWindowStream
-  readonly whole: Uint8Array<ArrayBuffer>
+  whole: Uint8Array<ArrayBuffer> | null
   outstandingWindows: number
 }
 
@@ -173,7 +173,7 @@ export async function fetchMobileWebBundle(args: {
       reply.header.eof,
       reader.windowBytes
     )
-    asset.whole.set(bytes, offset)
+    ;(asset.whole ??= new Uint8Array(asset.stream.byteLength)).set(bytes, offset)
     asset.outstandingWindows -= 1
     if (asset.outstandingWindows === 0) {
       const verified = await verifyReassembledAsset(asset, reader)
@@ -297,7 +297,7 @@ function planWindowReads(
     const asset: AssetReassembly = {
       entry,
       stream,
-      whole: new Uint8Array(stream.byteLength),
+      whole: null,
       outstandingWindows: count
     }
     return Array.from({ length: count }, (_, index) => ({ asset, offset: index * windowBytes }))
@@ -308,7 +308,9 @@ async function verifyReassembledAsset(
   asset: AssetReassembly,
   reader: MobileWebBundleWindowReader
 ): Promise<Uint8Array> {
-  const whole = await reader.inflate(asset.entry, asset.whole)
+  const assembled = asset.whole ?? new Uint8Array(0)
+  asset.whole = null
+  const whole = await reader.inflate(asset.entry, assembled)
   const { path, byteLength } = asset.entry
   if (whole.byteLength !== byteLength) {
     throw new MobileWebBundleFetchError(

@@ -8,6 +8,7 @@ import type {
 import { AgentStateDot } from '../../agents/presentation/AgentStateDot'
 import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
 import type { HostProfile } from '../../host-catalog/host-profile'
+import { useAppActive } from '../../hooks/use-now'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { triggerSelection } from '../../platform/haptics/haptics'
 import { colors, radii, spacing } from '../../theme/mobile-theme'
@@ -47,10 +48,13 @@ export function MobileForkBackgroundTasksSection(props: {
   hostStates: Record<string, ConnectionState>
   allClients: readonly { hostId: string; client: RpcClient }[]
   now: number
+  active?: boolean
   first?: boolean
 }) {
   useMobileColorScheme()
   const t = useMobileTranslation()
+  const appActive = useAppActive()
+  const pollingEnabled = (props.active ?? true) && appActive
   const [byHost, setByHost] = useState<Record<string, BackgroundTasksSnapshot>>({})
   const [stoppingIds, setStoppingIds] = useState<ReadonlySet<string>>(() => new Set())
   const stoppingRef = useRef<Set<string>>(new Set())
@@ -74,6 +78,9 @@ export function MobileForkBackgroundTasksSection(props: {
   useEffect(() => {
     if (connectedTargets.length === 0) {
       setByHost({})
+      return
+    }
+    if (!pollingEnabled) {
       return
     }
     let cancelled = false
@@ -104,7 +111,7 @@ export function MobileForkBackgroundTasksSection(props: {
       cancelled = true
       clearInterval(timer)
     }
-  }, [connectedTargets, refreshTick])
+  }, [connectedTargets, pollingEnabled, refreshTick])
 
   const entries = useMemo((): HostWorkerEntry[] => {
     const list: HostWorkerEntry[] = []

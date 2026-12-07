@@ -39,6 +39,7 @@ export function MobileForkEcosystemSection(props: {
   hostStates: Record<string, ConnectionState>
   allClients: readonly { hostId: string; client: RpcClient }[]
   onPairDesktop?: () => void
+  active?: boolean
   first?: boolean
 }) {
   useMobileColorScheme()
@@ -74,8 +75,9 @@ export function MobileForkEcosystemSection(props: {
     [primaryHostId, props.allClients]
   )
 
+  const active = props.active ?? true
   useEffect(() => {
-    if (!primaryClient) {
+    if (!active || !primaryClient) {
       return
     }
     let cancelled = false
@@ -90,7 +92,7 @@ export function MobileForkEcosystemSection(props: {
     return () => {
       cancelled = true
     }
-  }, [primaryHostId, primaryClient, tick])
+  }, [active, primaryHostId, primaryClient, tick])
 
   const onControl = useCallback(
     (

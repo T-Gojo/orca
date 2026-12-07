@@ -10,6 +10,7 @@ import { invalidateGitBranchLineTotalInFlight } from '../../../shared/git/status
 import { GitStatusReadLeaseOwner } from '../../../shared/git/status/git-status-read-lease-owner'
 import { invalidateGitUpstreamStatusReads } from './upstream/upstream'
 import { clearSubmodulePathsCache } from './submodules/submodule-paths'
+import { clearImmutableOidDiffCache } from './comparisons/immutable-oid-diff-cache'
 import { resolvedUpstreamNameCache } from './upstream/resolved-upstream-name-cache'
 import {
   getStatusLineStatsCacheKey,
@@ -41,6 +42,7 @@ export function invalidateGitReadCaches(): void {
   invalidateGitUpstreamStatusReads()
   clearGitStatusLineStatsCache()
   clearSubmodulePathsCache()
+  clearImmutableOidDiffCache()
   resolvedUpstreamNameCache.clear()
 }
 

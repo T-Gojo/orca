@@ -15,6 +15,7 @@ import {
   type WorktreeCopyBudget
 } from './worktree-include-copy-budget'
 import { getSafeRelativePath } from '../../../git/worktrees/content-paths/worktree-symlink-detection'
+import { resolveRustEngineBinaryPath } from '../../../rust-engine/rust-engine-binary'
 
 type WorktreeLinkedPathOptions = {
   platform?: NodeJS.Platform
@@ -208,16 +209,26 @@ async function materializeWorktreePaths(
           effectiveOptions,
           apfsFilesystemCache
         ))
-        const verdict = await copyBudget.admit(copySource, { bytesAreCopied })
-        if (!verdict.withinBudget) {
-          // Refuse before copying: fs.cp cannot cancel mid-copy and would leave partial content.
-          skipped.push({ path: safePath.rel, reason: verdict.reason })
-          console.warn(
-            `[worktree-symlinks] Skipping "${safePath.rel}": copy exceeds the worktree copy budget (${verdict.reason})`
-          )
-          continue
+        // Fork: atomic APFS clonefile(2) clones directory trees in O(1) without walking 50k files.
+        const atomicKernelClone =
+          !bytesAreCopied &&
+          !options.copyBudget &&
+          !effectiveOptions.cloneWorktreePath &&
+          !effectiveOptions.apfsCloneDeps &&
+          effectiveOptions.platform === 'darwin' &&
+          (await resolveRustEngineBinaryPath()) !== null
+        if (!atomicKernelClone) {
+          const verdict = await copyBudget.admit(copySource, { bytesAreCopied })
+          if (!verdict.withinBudget) {
+            // Refuse before copying: fs.cp cannot cancel mid-copy and would leave partial content.
+            skipped.push({ path: safePath.rel, reason: verdict.reason })
+            console.warn(
+              `[worktree-symlinks] Skipping "${safePath.rel}": copy exceeds the worktree copy budget (${verdict.reason})`
+            )
+            continue
+          }
+          measuredBytes = verdict.bytes
         }
-        measuredBytes = verdict.bytes
       } catch (error) {
         console.error(`[worktree-symlinks] Failed to size "${safePath.rel}" (${source}):`, error)
         continue

@@ -3,6 +3,7 @@ import type { TerminalTab } from '../../../../../shared/workspace-layout/termina
 import { useAppStore } from '../../../store/index'
 import { selectActiveTabForWorktree } from '../../../store/slices/tabs/active-tab-selection'
 import TabBar from '../../tab-bar/TabBar'
+import { useStudioUiSelector } from '../../studio/studio-ui-store'
 import type { TerminalController } from './use-terminal-controller'
 
 const EMPTY_TERMINAL_TABS: TerminalTab[] = []
@@ -58,12 +59,18 @@ export function TerminalTitlebarTabs({
     worktreeClientHostedBrowserRows,
     worktreeFiles
   } = controller
+  const studioShellActive = useStudioUiSelector((s) => s.shellMode === 'studio')
   const activeSimulatorTabId = useAppStore((state) =>
     activeTabType === 'simulator' && renderedActiveWorktreeId
       ? (selectActiveTabForWorktree(state, renderedActiveWorktreeId)?.id ?? null)
       : null
   )
-  if (!renderedActiveWorktreeId || effectiveActiveLayout || !titlebarTabsTarget) {
+  if (
+    studioShellActive ||
+    !renderedActiveWorktreeId ||
+    effectiveActiveLayout ||
+    !titlebarTabsTarget
+  ) {
     return null
   }
   return createPortal(

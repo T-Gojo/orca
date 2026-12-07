@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, stat, rm, link, rmdir, chmod } from 'node:fs/promises'
 import { dirname, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
+import { runRustEngine } from '../../../rust-engine/rust-engine-binary'
 
 type ExecFileAsync = (
   file: string,
@@ -192,6 +193,23 @@ export async function cloneWorktreePathWithApfs(
   filesystemCache: DarwinFilesystemCache = new Map()
 ): Promise<void> {
   await mkdir(dirname(target), { recursive: true })
+  if (deps === defaultApfsCloneDeps) {
+    // Fork: atomic O(1) kernel clonefile(2) via orca-rust-engine (zero df/diskutil/cp spawns).
+    const rustClone = await runRustEngine(['cow-clone', source, target], { timeoutMs: 15_000 })
+    if (rustClone !== null) {
+      if (rustClone.code === 0 && !rustClone.timedOut) {
+        return
+      }
+      if (rustClone.code === 17) {
+        throw new WorktreeLinkedPathTargetExistsError(target)
+      }
+      if (rustClone.code === 45) {
+        throw new ApfsCloneUnavailableError(
+          'APFS clone-copy requires source and target on the same APFS volume'
+        )
+      }
+    }
+  }
   await assertSameApfsVolume(source, target, deps, filesystemCache)
   // Node clone-force returns ENOSYS here; preflight APFS before cp -c to avoid a surprise full copy.
   await (sourceIsDirectory

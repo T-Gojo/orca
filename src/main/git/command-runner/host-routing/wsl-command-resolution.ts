@@ -162,6 +162,12 @@ export function resolveCommand(
       '/usr/bin/env',
       `PATH=${options.wslGitReadEnvironment.path}`,
       `HOME=${options.wslGitReadEnvironment.home}`,
+      ...(options.wslGitReadEnvironment.xdgConfigHome
+        ? [`XDG_CONFIG_HOME=${options.wslGitReadEnvironment.xdgConfigHome}`]
+        : []),
+      ...(options.wslGitReadEnvironment.ldLibraryPath
+        ? [`LD_LIBRARY_PATH=${options.wslGitReadEnvironment.ldLibraryPath}`]
+        : []),
       ...GIT_OUTPUT_LOCALE_ENV_ARGS,
       ...(options.env?.GIT_EDITOR !== undefined ? [`GIT_EDITOR=${options.env.GIT_EDITOR}`] : []),
       ...WSL_DIRECT_GIT_FORWARDED_ENV.flatMap((key) =>

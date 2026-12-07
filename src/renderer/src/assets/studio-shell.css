@@ -1,0 +1,94 @@
+/* Fork: Antigravity-inspired 3-column Studio shell tokens and scoped overrides. */
+
+:root {
+  --studio-canvas: #f8f9fb;
+  --studio-sidebar: #f2f3f6;
+  --studio-sidebar-border: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --studio-card: #ffffff;
+  --studio-card-border: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --studio-composer: #ffffff;
+  --studio-composer-border: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --studio-user-bubble: #eceef3;
+  --studio-user-bubble-border: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --studio-send-accent: #2563eb;
+  --studio-send-accent-hover: #1d4ed8;
+  --studio-send-foreground: #ffffff;
+  --studio-pill-active: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.dark {
+  --studio-canvas: #0b0b0d;
+  --studio-sidebar: #0e0f12;
+  --studio-sidebar-border: color-mix(in srgb, #ffffff 7%, transparent);
+  --studio-card: #141519;
+  --studio-card-border: color-mix(in srgb, #ffffff 8%, transparent);
+  --studio-composer: #141519;
+  --studio-composer-border: color-mix(in srgb, #ffffff 9%, transparent);
+  --studio-user-bubble: #1c1e24;
+  --studio-user-bubble-border: color-mix(in srgb, #ffffff 7%, transparent);
+  --studio-send-accent: #3b82f6;
+  --studio-send-accent-hover: #2563eb;
+  --studio-send-foreground: #ffffff;
+  --studio-pill-active: color-mix(in srgb, #ffffff 9%, transparent);
+}
+
+@theme inline {
+  --color-studio-canvas: var(--studio-canvas);
+  --color-studio-sidebar: var(--studio-sidebar);
+  --color-studio-sidebar-border: var(--studio-sidebar-border);
+  --color-studio-card: var(--studio-card);
+  --color-studio-card-border: var(--studio-card-border);
+  --color-studio-composer: var(--studio-composer);
+  --color-studio-composer-border: var(--studio-composer-border);
+  --color-studio-user-bubble: var(--studio-user-bubble);
+  --color-studio-user-bubble-border: var(--studio-user-bubble-border);
+  --color-studio-send-accent: var(--studio-send-accent);
+  --color-studio-send-accent-hover: var(--studio-send-accent-hover);
+  --color-studio-send-foreground: var(--studio-send-foreground);
+  --color-studio-pill-active: var(--studio-pill-active);
+}
+
+[data-studio-shell='true'] {
+  background-color: var(--studio-canvas);
+}
+
+[data-studio-shell='true'] .workspace-sidebar-seam {
+  border-inline-start: 0 !important;
+}
+
+[data-studio-shell='true'] .workspace-tab-drag-strip {
+  display: none !important;
+}
+
+/* Harmonize embedded NativeChatView inside Studio so every official CLI gets the exact Antigravity look. */
+[data-studio-shell='true'] [data-native-chat-root] {
+  --chat-canvas: var(--studio-canvas);
+  --chat-pane: var(--studio-canvas);
+  --chat-user-surface: var(--studio-user-bubble);
+  --chat-user-border: var(--studio-user-bubble-border);
+  --chat-composer-surface: var(--studio-composer);
+  --chat-composer-border: var(--studio-composer-border);
+  --chat-content-max-width: 48rem;
+  background-color: var(--studio-canvas) !important;
+}
+
+[data-studio-shell='true']
+  [data-composer-field]
+  button[data-slot='button'].rounded-full.bg-primary {
+  background-color: var(--studio-send-accent);
+  color: var(--studio-send-foreground);
+}
+
+[data-studio-shell='true']
+  [data-composer-field]
+  button[data-slot='button'].rounded-full.bg-primary:hover:not(:disabled) {
+  background-color: var(--studio-send-accent-hover);
+}
+
+.studio-drag-region {
+  -webkit-app-region: drag;
+}
+
+.studio-no-drag {
+  -webkit-app-region: no-drag;
+}

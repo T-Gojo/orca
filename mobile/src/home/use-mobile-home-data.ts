@@ -309,6 +309,7 @@ export function useMobileHomeData() {
     agentList,
     agentsNeedingYou,
     connectedHosts,
+    homeFocused,
     hostCatalog,
     hostCatalogLoaded,
     hostConnections,

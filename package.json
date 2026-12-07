@@ -131,6 +131,7 @@
     "build:keyboard-layout-macos": "node config/scripts/native-build/macos/build-keyboard-layout-macos.mjs",
     "build:process-footprint-macos": "node config/scripts/native-build/macos/build-process-footprint-macos.mjs",
     "build:notification-status-macos": "node config/scripts/native-build/macos/build-notification-status-macos.mjs",
+    "build:rust-engine": "node config/scripts/native-build/build-orca-rust-engine.mjs",
     "build:native": "node config/scripts/native-build/composition/build-native-for-platform.mjs",
     "verify:computer-native": "node config/scripts/runtime-verification/desktop-transport/verify-computer-native.mjs",
     "verify:cli-bin": "node config/scripts/cli-build/verify-cli-bin.mjs",

@@ -12,7 +12,8 @@ import type {
 import { mapWithConcurrency } from '../../../shared/concurrency/map-with-concurrency'
 import {
   getRepoExecutionHostId,
-  LOCAL_EXECUTION_HOST_ID
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import { readWorktreeMetaForHost } from '../../persistence/host-qualified-worktree-meta'
 import { getRepoOwnedWorktreeMeta } from '../catalog/worktree-metadata-ownership'
@@ -136,12 +137,16 @@ function reportProgress(
   })
 }
 
-function mergeForSpaceScan(repo: Repo, gitWorktree: GitWorktreeInfo, store: Store): Worktree {
+function mergeForSpaceScan(
+  repo: Repo,
+  gitWorktree: GitWorktreeInfo,
+  store: Store,
+  executionHostId: ExecutionHostId,
+  repoOwnerCount: number,
+  allMeta: ReturnType<NonNullable<Store['getAllWorktreeMeta']>> | undefined
+): Worktree {
   const worktreeId = `${repo.id}::${gitWorktree.path}`
-  const executionHostId = getRepoExecutionHostId(repo)
-  const repoOwnerCount = store.getRepos().filter((candidate) => candidate.id === repo.id).length
-  const allMeta = store.getAllWorktreeMeta?.()
-  const legacyMeta = store.getWorktreeMeta?.(worktreeId)
+  const legacyMeta = allMeta ? undefined : store.getWorktreeMeta?.(worktreeId)
   const metaById = allMeta ?? (legacyMeta ? { [worktreeId]: legacyMeta } : {})
   const meta =
     readWorktreeMetaForHost(store, worktreeId, executionHostId) ??
@@ -189,9 +194,14 @@ export async function scanWorkspaceSpaceRepo(args: {
       }
     }
   }
+  const executionHostId = getRepoExecutionHostId(repo)
+  const repoOwnerCount = store.getRepos().filter((candidate) => candidate.id === repo.id).length
+  const allMeta = store.getAllWorktreeMeta?.()
   const worktrees = listed.worktrees
     .filter((gitWorktree) => !gitWorktree.prunable)
-    .map((gitWorktree) => mergeForSpaceScan(repo, gitWorktree, store))
+    .map((gitWorktree) =>
+      mergeForSpaceScan(repo, gitWorktree, store, executionHostId, repoOwnerCount, allMeta)
+    )
   reportProgress(
     progress,
     { totalWorktreeCount: progress.totalWorktreeCount + worktrees.length },

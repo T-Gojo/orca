@@ -100,6 +100,31 @@ function readConversation(path: string, builder: SourceRollupBuilder): void {
 }
 
 const cache = new Map<string, { mtimeMs: number; rollups: UsageSourceRollup[] }>()
+let cachedCliSteps: { mtimeMs: number; steps: number } | null = null
+
+export function hydrateAntigravityUsageCache(
+  conversations: Readonly<Record<string, { mtimeMs: number; rollups: UsageSourceRollup[] }>>,
+  cliSteps: { mtimeMs: number; steps: number } | null
+): void {
+  for (const [key, value] of Object.entries(conversations)) {
+    if (value && typeof value.mtimeMs === 'number' && Array.isArray(value.rollups)) {
+      cache.set(key, value)
+    }
+  }
+  if (cliSteps && typeof cliSteps.mtimeMs === 'number' && typeof cliSteps.steps === 'number') {
+    cachedCliSteps = cliSteps
+  }
+}
+
+export function exportAntigravityUsageCache(): {
+  conversations: Record<string, { mtimeMs: number; rollups: UsageSourceRollup[] }>
+  cliSteps: { mtimeMs: number; steps: number } | null
+} {
+  return {
+    conversations: Object.fromEntries(cache),
+    cliSteps: cachedCliSteps
+  }
+}
 
 /** Every agy conversation's token use; unchanged files reuse their last read. */
 export function collectAntigravityUsage(home = homedir()): UsageSourceRollup[] {
@@ -133,6 +158,8 @@ export function collectAntigravityUsage(home = homedir()): UsageSourceRollup[] {
       }
     }
   }
+  let totalSteps = readAntigravityCliStepCount(home)
+  void totalSteps
   return rollups
 }
 
@@ -140,11 +167,21 @@ export function collectAntigravityUsage(home = homedir()): UsageSourceRollup[] {
 export function readAntigravityCliStepCount(home = homedir()): number {
   const path = join(home, '.gemini', 'antigravity-cli', 'conversation_summaries.db')
   try {
+    const mtimeMs = Math.max(
+      statSync(path).mtimeMs,
+      statSync(`${path}-wal`, { throwIfNoEntry: false })?.mtimeMs ?? 0
+    )
+    if (cachedCliSteps && cachedCliSteps.mtimeMs === mtimeMs) {
+      return cachedCliSteps.steps
+    }
     const db = new Database(path, { readonly: true, fileMustExist: true })
     try {
       const row = db.prepare('SELECT SUM(step_count) AS steps FROM conversation_summaries').get()
       const steps = row?.steps
-      return typeof steps === 'number' ? steps : typeof steps === 'bigint' ? Number(steps) : 0
+      const count =
+        typeof steps === 'number' ? steps : typeof steps === 'bigint' ? Number(steps) : 0
+      cachedCliSteps = { mtimeMs, steps: count }
+      return count
     } finally {
       db.close()
     }

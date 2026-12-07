@@ -14,6 +14,7 @@ import {
   isWindowsProcessStartTimeAvailable,
   readWindowsProcessIdentityTableFresh
 } from '../../../windows/windows-process-table'
+import { readWindowsStartTimesViaRustEngine } from '../../../rust-engine/rust-engine-binary'
 
 // Allow scheduler/clock granularity differences in process start times.
 export const PROCESS_START_TIME_TOLERANCE_MS = 2_000
@@ -109,6 +110,10 @@ async function readDarwinProcessStartTimesMs(
 }
 
 async function readWindowsProcessStartTimeMs(pid: number): Promise<number | null> {
+  const rustTimes = await readWindowsStartTimesViaRustEngine([pid])
+  if (rustTimes) {
+    return rustTimes.get(pid) ?? null
+  }
   // Without creation-time capability, a full native scan would only return null.
   if (!isWindowsProcessStartTimeAvailable()) {
     return null
@@ -128,7 +133,17 @@ async function readWindowsProcessStartTimesMs(
   pids: readonly number[]
 ): Promise<Map<number, number | null>> {
   const observed = new Map<number, number | null>(pids.map((pid) => [pid, null]))
-  if (pids.length === 0 || !isWindowsProcessStartTimeAvailable()) {
+  if (pids.length === 0) {
+    return observed
+  }
+  const rustTimes = await readWindowsStartTimesViaRustEngine(pids)
+  if (rustTimes) {
+    for (const pid of pids) {
+      observed.set(pid, rustTimes.get(pid) ?? null)
+    }
+    return observed
+  }
+  if (!isWindowsProcessStartTimeAvailable()) {
     return observed
   }
   try {

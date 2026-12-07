@@ -190,10 +190,13 @@ export async function createWslWatcher(
     deps.watchedRoots.delete(rootKey)
   }
 
+  let prevFrame: string | null = null
+
   function ingestFrame(frame: string): void {
-    if (root.batch.cancelled) {
+    if (root.batch.cancelled || (prevSnapshot && frame === prevFrame)) {
       return
     }
+    prevFrame = frame
     const nextSnapshot = parseSnapshotFrame(frame, distro)
     if (!prevSnapshot) {
       prevSnapshot = nextSnapshot
@@ -202,7 +205,6 @@ export async function createWslWatcher(
     }
     const events = diffSnapshots(prevSnapshot, nextSnapshot)
     prevSnapshot = nextSnapshot
-
     if (events.length > 0) {
       queueWatcherEvents(root.batch, events)
       deps.scheduleBatchFlush(root)

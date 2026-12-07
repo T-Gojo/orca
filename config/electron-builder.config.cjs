@@ -436,16 +436,32 @@ module.exports = {
     if (context.electronPlatformName !== 'win32') {
       ensureProviderExec(context.electronPlatformName, context.arch)
     }
-    return import('./scripts/native-build/build-journal-file-lock.mjs').then(
-      ({ buildJournalFileLock }) => {
-        const lockName =
-          context.electronPlatformName === 'win32' ? 'journal-file-lock.exe' : 'journal-file-lock'
-        const arch = normalizeElectronArchitecture(context.arch)
-        buildJournalFileLock(join(__dirname, '..', journalFileLockBuildDir, arch, lockName), arch, {
-          glibcFloor: context.electronPlatformName === 'linux' ? 'desktop' : false
-        })
-      }
-    )
+    return Promise.all([
+      import('./scripts/native-build/build-journal-file-lock.mjs').then(
+        ({ buildJournalFileLock }) => {
+          const lockName =
+            context.electronPlatformName === 'win32' ? 'journal-file-lock.exe' : 'journal-file-lock'
+          const arch = normalizeElectronArchitecture(context.arch)
+          buildJournalFileLock(
+            join(__dirname, '..', journalFileLockBuildDir, arch, lockName),
+            arch,
+            {
+              glibcFloor: context.electronPlatformName === 'linux' ? 'desktop' : false
+            }
+          )
+        }
+      ),
+      import('./scripts/native-build/build-orca-rust-engine.mjs').then(
+        ({ buildOrcaRustEngine }) => {
+          const arch = normalizeElectronArchitecture(context.arch)
+          buildOrcaRustEngine({
+            root: join(__dirname, '..'),
+            platform: context.electronPlatformName,
+            arch
+          })
+        }
+      )
+    ]).then(() => undefined)
   },
   afterPack: async (context) => {
     const resourcesDir =
@@ -615,6 +631,11 @@ module.exports = {
         'orca-provider-exec',
         context.packager
       )
+      await signMacStandaloneHelper(
+        join(resourcesDir, '..', 'MacOS', 'orca-rust-engine'),
+        'orca-rust-engine',
+        context.packager
+      )
       await packageMacTerminalHost(join(resourcesDir, '..', '..'), context)
     }
   },
@@ -648,6 +669,10 @@ module.exports = {
       {
         from: 'native/windows-agent-hook/.build/orca-agent-hook.exe',
         to: 'bin/orca-agent-hook.exe'
+      },
+      {
+        from: 'native/orca-rust-engine/.build/win32-${arch}/orca-rust-engine.exe',
+        to: 'bin/orca-rust-engine.exe'
       },
       {
         from: 'node_modules/@agent-browser/cli-win32-x64-msvc/bin/agent-browser.exe',
@@ -743,6 +768,10 @@ module.exports = {
       {
         from: 'native/provider-exec/.build/darwin-${arch}/orca-provider-exec',
         to: 'MacOS/orca-provider-exec'
+      },
+      {
+        from: 'native/orca-rust-engine/.build/darwin-${arch}/orca-rust-engine',
+        to: 'MacOS/orca-rust-engine'
       }
     ],
     target: [
@@ -787,6 +816,10 @@ module.exports = {
       {
         from: 'native/provider-exec/.build/linux-${arch}/orca-provider-exec',
         to: 'bin/orca-provider-exec'
+      },
+      {
+        from: 'native/orca-rust-engine/.build/linux-${arch}/orca-rust-engine',
+        to: 'bin/orca-rust-engine'
       },
       {
         from: 'resources/linux/bin/orca-ide',

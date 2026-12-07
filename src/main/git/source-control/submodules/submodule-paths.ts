@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises'
 import * as path from 'node:path'
 
 import {
@@ -8,9 +9,12 @@ import { gitExecFileAsync } from '../../command-runner/git-exec-file'
 import { gitOptionalLocksDisabledEnv } from '../../command-runner/git-environment/git-process-env'
 import { gitRuntimeOptionsKey } from '../git-runtime-options-cache-key'
 import { iterateNulDelimitedFields } from '../../../../shared/git/commands/nul-delimited-fields'
+import { resolveWorktreeHostPath } from '../../../../shared/git/metadata/git-metadata-path'
+import { wslDistroForCommand } from '../../../../shared/file-access/wsl-paths'
 import { bulkPathspecCommands, gitReportedPath } from '../git-pathspec'
 
 const SUBMODULE_PATHS_CACHE_TTL_MS = 5_000
+const MISSING_GITMODULES_CACHE_TTL_MS = 60_000
 export const MAX_SUBMODULE_PATHS_CACHE_ENTRIES = 512
 type SubmodulePathsCacheEntry = { paths: string[]; expiresAt: number }
 const submodulePathsCache = new Map<string, SubmodulePathsCacheEntry>()
@@ -59,9 +63,14 @@ function getCachedSubmodulePaths(cacheKey: string, now: number): string[] | null
   return cached.paths
 }
 
-function rememberSubmodulePaths(cacheKey: string, paths: string[], now: number): void {
+function rememberSubmodulePaths(
+  cacheKey: string,
+  paths: string[],
+  now: number,
+  ttlMs = SUBMODULE_PATHS_CACHE_TTL_MS
+): void {
   submodulePathsCache.delete(cacheKey)
-  submodulePathsCache.set(cacheKey, { paths, expiresAt: now + SUBMODULE_PATHS_CACHE_TTL_MS })
+  submodulePathsCache.set(cacheKey, { paths, expiresAt: now + ttlMs })
   trimSubmodulePathsCache()
 }
 
@@ -92,6 +101,22 @@ export async function listSubmodulePaths(
   // Prune on misses to bound removed-worktree entries while keeping hits O(1).
   pruneExpiredSubmodulePathsCache(now)
   const cacheGeneration = submodulePathsCacheGeneration
+  // Fork: skip spawning failing `git config --file .gitmodules` when local `.gitmodules` is absent.
+  if (!options.wslDistro && !wslDistroForCommand(worktreePath)) {
+    const hostRoot = resolveWorktreeHostPath(worktreePath, options)
+    if (hostRoot) {
+      const missing = await stat(path.join(hostRoot, '.gitmodules')).then(
+        (s) => !s.isFile(),
+        (err: NodeJS.ErrnoException) => err?.code === 'ENOENT'
+      )
+      if (missing) {
+        if (cacheGeneration === submodulePathsCacheGeneration) {
+          rememberSubmodulePaths(cacheKey, [], Date.now(), MISSING_GITMODULES_CACHE_TTL_MS)
+        }
+        return []
+      }
+    }
+  }
   let paths: string[] = []
   try {
     const { stdout } = await gitExecFileAsync(

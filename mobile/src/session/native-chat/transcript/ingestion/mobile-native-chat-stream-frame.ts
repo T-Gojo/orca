@@ -1,5 +1,6 @@
 import {
   applyAppend,
+  boundNativeChatWindow,
   replaceList
 } from '../../../../../../src/shared/native-chat/transcript/streaming/native-chat-merge'
 import { translate } from '../../../../i18n/mobile-i18n'
@@ -97,14 +98,16 @@ export function applyMobileNativeChatStreamFrame(args: {
       ? replayRetainedTailStart(merger, frame.messages, frame.hasMore)
       : null
   if (frame.type === 'replacement' || (frame.type === 'snapshot' && replayStartIndex === null)) {
-    replaceList(merger, frame.messages)
+    const bounded = boundNativeChatWindow(frame.messages, limit)
+    const trimmed = bounded.length < frame.messages.length
+    replaceList(merger, bounded)
     return {
       kind: 'messages',
       messages: merger.list,
-      hasMore: frame.hasMore,
+      hasMore: trimmed ? true : frame.hasMore,
       windowReplaced: true,
       ...(pending ? { pending: true } : {}),
-      ...(frame.beforeOffset == null ? {} : { beforeOffset: frame.beforeOffset })
+      ...(trimmed || frame.beforeOffset == null ? {} : { beforeOffset: frame.beforeOffset })
     }
   }
   const previousFirstId = merger.list[0]?.id

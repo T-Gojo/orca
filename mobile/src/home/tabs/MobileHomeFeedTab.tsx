@@ -22,6 +22,7 @@ import { MobileHomeTabHeader, MobileHomeTabHeaderButton } from './MobileHomeTabH
 /** Home's first tab: bots, agents that need you or are working, the desktops, and Tasks. */
 export function MobileHomeFeedTab(props: {
   data: MobileHomeData
+  active?: boolean
   bottomInset: number
   agentHandlers: AgentListRowHandlers
   onSeeAllAgents: () => void
@@ -84,6 +85,7 @@ export function MobileHomeFeedTab(props: {
           hostStates={data.hostStates}
           allClients={data.allClients}
           onPairDesktop={props.onPairDesktop}
+          active={props.active}
           first
         />
         <MobileHomeBots

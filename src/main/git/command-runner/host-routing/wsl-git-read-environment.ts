@@ -7,7 +7,13 @@ import {
 } from '../../../../shared/shell/wsl/wsl-login-shell-command'
 import { resolveWslInteropSpawnCwd } from '../../../wsl/execution/wsl-interop-spawn-directory'
 
-export type WslGitReadEnvironment = { gitPath: string; home: string; path: string }
+export type WslGitReadEnvironment = {
+  gitPath: string
+  home: string
+  path: string
+  xdgConfigHome?: string
+  ldLibraryPath?: string
+}
 
 const PROBE_TIMEOUT_MS = 10_000
 /** Bound cold-probe waits; reads fall back to the login shell while a wedged distro remains unresolved. */
@@ -59,6 +65,8 @@ function parseProbe(payload: string | null): WslGitReadEnvironment | null {
   const path = fields[0] ?? ''
   const gitPath = fields[1] ?? ''
   const home = fields[2] ?? ''
+  const xdgConfigHome = fields[3] || undefined
+  const ldLibraryPath = fields[4] || undefined
   if (
     !path.includes('/') ||
     path.length > 32_768 ||
@@ -67,19 +75,29 @@ function parseProbe(payload: string | null): WslGitReadEnvironment | null {
     gitPath.includes('\r') ||
     !home.startsWith('/') ||
     home.includes('\n') ||
-    home.includes('\r')
+    home.includes('\r') ||
+    xdgConfigHome?.includes('\n') ||
+    xdgConfigHome?.includes('\r') ||
+    ldLibraryPath?.includes('\n') ||
+    ldLibraryPath?.includes('\r')
   ) {
     return null
   }
-  return { gitPath, home, path }
+  return {
+    gitPath,
+    home,
+    path,
+    ...(xdgConfigHome ? { xdgConfigHome } : {}),
+    ...(ldLibraryPath ? { ldLibraryPath } : {})
+  }
 }
 
 function probeWslGitReadEnvironment(distro: string): Promise<ProbeOutcome> {
   const probeCommand = [
     '_orca_git_path=$(command -v git 2>/dev/null || true)',
     'case "$_orca_git_path" in /*) [ -x "$_orca_git_path" ] || exit 127 ;; *) exit 127 ;; esac',
-    'if [ -n "${XDG_CONFIG_HOME:-}" ] || [ -n "${LD_LIBRARY_PATH:-}" ] || env | grep -q \'^GIT_\'; then exit 78; fi',
-    `printf '%s\\0%s\\0%s' "$PATH" "$_orca_git_path" "$HOME"`
+    "if env | grep -q '^GIT_'; then exit 78; fi",
+    `printf '%s\\0%s\\0%s\\0%s\\0%s' "$PATH" "$_orca_git_path" "$HOME" "\${XDG_CONFIG_HOME:-}" "\${LD_LIBRARY_PATH:-}"`
   ].join('\n')
   const captured = buildWslCapturedLoginShellCommand(probeCommand)
   const args = buildWslExecArgs(distro, ['sh', '-lc', captured.command])

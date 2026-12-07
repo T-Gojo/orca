@@ -19,6 +19,7 @@ import { MobileForkEcosystemSection } from './MobileForkEcosystemSection'
 /** Every bot on every paired computer and the servers they relay, needs-you first. */
 export function MobileHomeBotsTab(props: {
   data: MobileHomeData
+  active?: boolean
   bottomInset: number
   /** Absent when no connected computer takes a new bot. */
   onNewBot?: () => void
@@ -63,6 +64,7 @@ export function MobileHomeBotsTab(props: {
             hostStates={data.hostStates}
             allClients={data.allClients}
             onPairDesktop={() => data.router.push('/pair-scan')}
+            active={props.active}
             first
           />
           <MobileHomeTabEmpty
@@ -92,6 +94,7 @@ export function MobileHomeBotsTab(props: {
             hostStates={data.hostStates}
             allClients={data.allClients}
             onPairDesktop={() => data.router.push('/pair-scan')}
+            active={props.active}
             first
           />
         </View>
