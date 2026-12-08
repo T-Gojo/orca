@@ -1,18 +1,17 @@
 import React, { useMemo } from 'react'
-import { FileDiff, PanelLeft, PanelRight, Plus, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, FileDiff, PanelLeft, PanelRight, Plus, Sparkles, X } from 'lucide-react'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { isStructuredTab } from '../../../../shared/agent-session/view/structured-agent-session-tab'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
-import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import { StudioAgentHandoverMenu } from './StudioAgentHandoverMenu'
 import { StudioContextualDrawer } from './StudioContextualDrawer'
 import { StudioNewConversationStage } from './StudioNewConversationStage'
 import { StudioOverviewCard } from './StudioOverviewCard'
@@ -20,11 +19,13 @@ import { StudioPtyCliConversationView } from './StudioPtyCliConversationView'
 import { StudioSidebar } from './StudioSidebar'
 import { isNativeChatCanvasCli } from './studio-cli-launch'
 import {
+  closeStudioDrawer,
   openStudioNewConversation,
   toggleStudioDrawer,
   updateStudioUiState,
   useStudioUiSelector
 } from './studio-ui-store'
+import { closeStudioWorkspaceTerminal } from './studio-workspace-terminal'
 
 // Fork: Antigravity-styled 3-column Studio shell hosting all 44 official Orca CLIs.
 
@@ -40,6 +41,7 @@ export function StudioWorkspaceShell(props: {
   const overviewOpen = useStudioUiSelector((s) => s.overviewOpen)
   const activeDrawer = useStudioUiSelector((s) => s.activeDrawer)
   const newConversationOpen = useStudioUiSelector((s) => s.newConversationOpen)
+  const draftAgent = useStudioUiSelector((s) => s.draftAgent)
 
   const activeView = useAppStore((s) => s.activeView)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
@@ -168,10 +170,10 @@ export function StudioWorkspaceShell(props: {
               </span>
 
               {!isDedicatedPage && !showNewConversationStage && resolvedCliAgent ? (
-                <span className="ms-1.5 inline-flex items-center gap-1 rounded-full border border-studio-card-border bg-studio-card px-2 py-0.5 text-3xs text-muted-foreground">
-                  <AgentIcon agent={resolvedCliAgent} size={11} />
-                  <span>{getAgentLabel(resolvedCliAgent)}</span>
-                </span>
+                <StudioAgentHandoverMenu
+                  currentAgent={resolvedCliAgent}
+                  worktreeId={activeWorktreeId}
+                />
               ) : null}
             </div>
           </div>
@@ -223,13 +225,27 @@ export function StudioWorkspaceShell(props: {
                   type="button"
                   variant="ghost"
                   size="icon-xs"
+                  data-studio-overview-toggle="true"
                   aria-label={t('studio.overview.toggle', 'Toggle Overview')}
-                  onClick={() => updateStudioUiState({ overviewOpen: !overviewOpen })}
+                  onClick={() => {
+                    if (activeDrawer !== 'none') {
+                      if (activeDrawer === 'terminal') {
+                        closeStudioWorkspaceTerminal()
+                      } else {
+                        closeStudioDrawer()
+                      }
+                      updateStudioUiState({ overviewOpen: true })
+                      return
+                    }
+                    updateStudioUiState({ overviewOpen: !overviewOpen })
+                  }}
                 >
                   <PanelRight
                     className={cn(
                       'size-4',
-                      overviewOpen ? 'text-foreground' : 'text-muted-foreground'
+                      overviewOpen && activeDrawer === 'none'
+                        ? 'text-foreground'
+                        : 'text-muted-foreground'
                     )}
                   />
                 </Button>
@@ -264,6 +280,15 @@ export function StudioWorkspaceShell(props: {
               {activeDrawer === 'terminal' ? (
                 <div className="flex h-8 shrink-0 items-center justify-between border-b border-studio-sidebar-border bg-studio-sidebar px-3">
                   <span className="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={t('studio.drawer.backToOverview', 'Back to Overview')}
+                      onClick={() => closeStudioWorkspaceTerminal()}
+                    >
+                      <ArrowLeft className="size-3.5 text-muted-foreground" />
+                    </Button>
                     <Sparkles className="size-3 text-studio-send-accent" />
                     <span>{t('studio.terminalDrawer.header', 'Live Workspace Terminal')}</span>
                   </span>
@@ -272,7 +297,7 @@ export function StudioWorkspaceShell(props: {
                     variant="ghost"
                     size="icon-xs"
                     aria-label={t('studio.terminalDrawer.close', 'Close terminal view')}
-                    onClick={() => updateStudioUiState({ activeDrawer: 'none' })}
+                    onClick={() => closeStudioWorkspaceTerminal()}
                   >
                     <X className="size-3.5 text-muted-foreground" />
                   </Button>
@@ -286,10 +311,14 @@ export function StudioWorkspaceShell(props: {
                 {props.pageSlot}
               </div>
             ) : null}
+
+            <StudioOverviewCard
+              activeAgent={resolvedCliAgent ?? draftAgent}
+              hiddenByContext={isDedicatedPage || showNewConversationStage}
+            />
           </main>
 
           <StudioContextualDrawer />
-          <StudioOverviewCard />
         </div>
       </div>
     </div>

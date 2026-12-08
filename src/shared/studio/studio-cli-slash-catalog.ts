@@ -25,6 +25,7 @@ export type StudioUiSlashTarget =
   | 'automations'
   | 'companion'
   | 'new-conversation'
+  | 'handover'
 
 export type StudioCliSlashEntry = {
   name: string
@@ -50,12 +51,22 @@ export type StudioCliSlashCommandResult = {
   durationMs: number
 }
 
+const HANDOVER_STUDIO_COMMAND: StudioCliSlashEntry = {
+  name: 'handover',
+  aliases: ['handoff', 'switch'],
+  argumentHint: '[cli]',
+  description: 'Hand over & continue this session in another official CLI',
+  actionKind: 'studio-ui',
+  studioTarget: 'handover'
+}
+
 export function getStudioCliSlashCommands(agent: string): readonly StudioCliSlashEntry[] {
   const extras = EXTRA_SLASH_COMMANDS_BY_AGENT[agent] ?? CODEX_KIRO_EXTRA_COMMANDS
   const seen = new Set<string>()
   const out: StudioCliSlashEntry[] = []
   for (const item of [
     ...UNIVERSAL_STUDIO_COMMANDS.slice(0, 2),
+    HANDOVER_STUDIO_COMMAND,
     ...extras,
     ...UNIVERSAL_STUDIO_COMMANDS.slice(2)
   ]) {

@@ -2,9 +2,14 @@ import React, { Suspense } from 'react'
 import { Sparkles } from 'lucide-react'
 import { parseCompanionHubRouteFromSearch } from '../../../shared/ui-chrome/companion-route'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { AgentSessionContinuationDialog } from '@/components/agent-session-continuation/AgentSessionContinuationDialog'
 import { StudioCliCommandModal } from '@/components/studio/StudioCliCommandModal'
 import { StudioWorkspaceShell } from '@/components/studio/StudioWorkspaceShell'
-import { updateStudioUiState, useStudioUiSelector } from '@/components/studio/studio-ui-store'
+import {
+  closeStudioContinuationDialog,
+  updateStudioUiState,
+  useStudioUiSelector
+} from '@/components/studio/studio-ui-store'
 import { useTranslate } from '@/i18n/use-translate'
 
 // Fork: routes between Antigravity Studio (default), detached Orca Companion (?app=companion), and Classic Workbench.
@@ -22,6 +27,7 @@ export function StudioOrCompanionShellGate(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const shellMode = useStudioUiSelector((s) => s.shellMode)
+  const continuationRequest = useStudioUiSelector((s) => s.continuationRequest)
   const companionRoute = parseCompanionHubRouteFromSearch(
     globalThis.location?.search ?? '',
     globalThis.location?.hash ?? ''
@@ -40,6 +46,16 @@ export function StudioOrCompanionShellGate(props: {
       <>
         <StudioWorkspaceShell workbenchSlot={props.workbenchNode} pageSlot={props.pageNode} />
         <StudioCliCommandModal />
+        <AgentSessionContinuationDialog
+          open={continuationRequest !== null}
+          request={continuationRequest}
+          onOpenChange={(open) => {
+            if (!open) {
+              closeStudioContinuationDialog()
+            }
+          }}
+          onStarted={() => closeStudioContinuationDialog()}
+        />
       </>
     )
   }

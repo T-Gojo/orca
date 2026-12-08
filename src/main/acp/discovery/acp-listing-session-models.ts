@@ -58,17 +58,33 @@ export async function readSessionModels(
   operation?: StructuredAgentResolutionOperation,
   selectedModels?: readonly string[],
   launchedModel?: string,
-  ready?: AgentModelCatalogReady<{ models: AgentSessionModelOption[]; attemptedModels: string[] }>,
-  publish?: (result: { models: AgentSessionModelOption[]; attemptedModels: string[] }) => void,
+  ready?: AgentModelCatalogReady<{
+    models: AgentSessionModelOption[]
+    attemptedModels: string[]
+    configured?: { model?: string; effort?: string }
+  }>,
+  publish?: (result: {
+    models: AgentSessionModelOption[]
+    attemptedModels: string[]
+    configured?: { model?: string; effort?: string }
+  }) => void,
   deferred?: {
     defer: (
-      read: () => { models: AgentSessionModelOption[]; attemptedModels: string[] },
+      read: () => {
+        models: AgentSessionModelOption[]
+        attemptedModels: string[]
+        configured?: { model?: string; effort?: string }
+      },
       known: (model: string) => boolean
     ) => void
     demanded: NonNullable<AgentModelCatalogProgress['demanded']>
   },
   onSessionStarted?: (sessionId: string) => void
-): Promise<{ models: AgentSessionModelOption[]; attemptedModels: string[] }> {
+): Promise<{
+  models: AgentSessionModelOption[]
+  attemptedModels: string[]
+  configured?: { model?: string; effort?: string }
+}> {
   const initialized = await connection.initialize()
   assertStructuredAgentResolutionCurrent(operation)
   observeAcpForkSupport(spec.agent, initialized)
@@ -89,14 +105,33 @@ export async function readSessionModels(
   }
   const options = new AcpStructuredOptions(spec.dialect)
   options.adoptSession(started.response, 'new')
+  // Fork: capture the CLI's configured default model & effort at rest so NativeChatView shows it before prompt 1.
+  const initialConfigured = launchedModel === undefined ? options.configuredDefault() : undefined
+  const configured = initialConfigured
+    ? {
+        model: initialConfigured.modelId,
+        ...(typeof initialConfigured.effort === 'string'
+          ? { effort: initialConfigured.effort }
+          : {})
+      }
+    : undefined
   let models = [...options.read().models]
   const attemptedModels: string[] = []
   const partial = () => {
     stopped = true
-    return { models: [...models], attemptedModels: [...attemptedModels] }
+    return {
+      models: [...models],
+      attemptedModels: [...attemptedModels],
+      ...(configured ? { configured } : {})
+    }
   }
   ready?.(cleanup, models.length > 0 ? partial : undefined)
-  const progress = () => publish?.({ models: [...models], attemptedModels: [...attemptedModels] })
+  const progress = () =>
+    publish?.({
+      models: [...models],
+      attemptedModels: [...attemptedModels],
+      ...(configured ? { configured } : {})
+    })
   try {
     if (launchedModel !== undefined) {
       attemptedModels.push(launchedModel)
@@ -117,7 +152,11 @@ export async function readSessionModels(
         const index = indices.get(id)
         return index !== undefined && models[index].effortsKnown !== false
       }
-      const snapshot = () => ({ models: [...models], attemptedModels: [...attemptedModels] })
+      const snapshot = () => ({
+        models: [...models],
+        attemptedModels: [...attemptedModels],
+        ...(configured ? { configured } : {})
+      })
       while (!stopped) {
         const demanded = deferred?.demanded() ?? new Set(selectedModels)
         for (const id of demanded) {
@@ -178,10 +217,41 @@ export async function readSessionModels(
       }
       stopped = true
     }
-    return { models, attemptedModels }
+    return { models, attemptedModels, ...(configured ? { configured } : {}) }
   } finally {
     if (!ready) {
       await cleanup()
     }
+  }
+}
+
+// Fork: build ACP probe success result while preserving configured default model & effort at rest.
+export function buildAcpModelProbeResult(
+  agentName: string,
+  models: AgentSessionModelOption[],
+  attemptedModels?: string[],
+  sessionConfigured?: { model?: string; effort?: string }
+) {
+  if (models.length === 0) {
+    throw new Error(`${agentName} listed no models`)
+  }
+  const fastModeSupport = models.some((model) => model.supportsFastMode === true)
+    ? { supported: true as const }
+    : undefined
+  const listedDefault = models.find((model) => model.isDefault)
+  const configured =
+    sessionConfigured ??
+    (listedDefault
+      ? {
+          model: listedDefault.id,
+          ...(listedDefault.defaultEffort ? { effort: listedDefault.defaultEffort } : {})
+        }
+      : undefined)
+  return {
+    models,
+    origin: 'probe' as const,
+    ...(configured ? { configured } : {}),
+    ...(fastModeSupport ? { fastModeSupport } : {}),
+    ...(attemptedModels ? { attemptedModels } : {})
   }
 }

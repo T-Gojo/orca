@@ -31,6 +31,7 @@ import {
   launchStudioCliConversation,
   resolveDefaultStudioWorktreeId
 } from './studio-cli-launch'
+import { StudioModelPicker } from './StudioModelPicker'
 import { StudioSlashCommandPopover } from './StudioSlashCommandPopover'
 import { updateStudioUiState, useStudioUiSelector } from './studio-ui-store'
 import { useStudioSlashComposer } from './use-studio-slash-composer'
@@ -263,6 +264,8 @@ export function StudioNewConversationStage(): React.JSX.Element {
                   </div>
                 </PopoverContent>
               </Popover>
+
+              <StudioModelPicker agent={draftAgent} worktreeId={targetWorktreeId} />
 
               {repos.length > 0 ? (
                 <DropdownMenu>

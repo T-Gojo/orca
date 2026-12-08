@@ -117,8 +117,6 @@ export function StudioSlashCommandPopover(props: {
     (opt): opt is Extract<StudioSlashMenuOption, { kind: 'skill' }> => opt.kind === 'skill'
   )
 
-  let runningIdx = 0
-
   return (
     <div
       role="listbox"
@@ -132,8 +130,7 @@ export function StudioSlashCommandPopover(props: {
         </div>
       ) : null}
 
-      {commandOptions.map((item) => {
-        const idx = runningIdx++
+      {commandOptions.map((item, idx) => {
         const selected = idx === props.activeIndex
         const immediate = isStudioInterceptedSlashAction(item.entry.actionKind)
         return (
@@ -183,8 +180,8 @@ export function StudioSlashCommandPopover(props: {
         </div>
       ) : null}
 
-      {skillOptions.map((item) => {
-        const idx = runningIdx++
+      {skillOptions.map((item, skillOffset) => {
+        const idx = commandOptions.length + skillOffset
         const selected = idx === props.activeIndex
         return (
           <button

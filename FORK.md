@@ -983,6 +983,23 @@ standalone Electron window (`Orca Companion`):
       `/permissions`, `/doctor`, `/diff`, `/files`, `/terminal`, `/plugins`, `/config`, `/new`) so they execute
       instantly via live quota cards or non-interactive official CLI runs (`agy -p "/<cmd>"`, `claude mcp list`, etc.)
       instead of being sent as billed LLM prose, and enables native `/compact` on `antigravity-acp-launch-spec.ts`.
+  - **Dynamic Overview, Visual Progress-Bar Quota Meters, Mid-Session CLI Handover & Pre-Prompt Model Discovery:**
+    - `StudioOverviewCard.tsx`, `StudioContextualDrawer.tsx`, `studio-workspace-terminal.ts`: single-slot floating
+      Overview overlay (`shadow-floating`) that automatically disappears when opening `Review`, `Files`, `Terminal`,
+      `Quota & Usage`, or `Plugins` and returns when closed, hides empty `Subagents` / `Background Tasks` sections when
+      idle, and embeds an inline `AccountUsageGauge` health bar.
+    - `studio-quota-bars.ts`, `StudioCliCommandModal.tsx`: visual `ProviderIdentityCard` + `UsageBar` (`tone="health"`)
+      progress bars across all CLIs and saved multi-accounts (Antigravity, Claude Code, Codex, Kiro, Mistral Vibe,
+      OpenCode, Cursor, Grok, Kimi, ZCode), including live `agy usage` CLI table parsing when `RateLimitState` has no
+      active Antigravity buckets.
+    - `StudioAgentHandoverMenu.tsx`, `studio-session-handover.ts`, `studio-pty-transcript-cache.ts`: interactive header
+      CLI badge (`[Agent ▾]`) and `/handover [cli]` (`/handoff`, `/switch`) command enabling 1-click mid-session
+      handover across all 44 CLIs (plus `AgentSessionContinuationDialog` multi-account selection).
+    - `acp-listing-session-models.ts`, `acp-model-catalog-probe.ts`, `agent-model-catalog-entry.ts`,
+      `agent-model-catalog-persistence.ts`, `studio-cli-models.ts`, `studio-cli-models-ipc.ts`,
+      `use-studio-cli-models.ts`, `StudioModelPicker.tsx`: preserves ACP configured default model & effort at rest so
+      `NativeChatView` shows specific models immediately before prompt 1, and provides pre-prompt model + effort picking
+      across all CLIs (including Mistral Vibe `~/.vibe/config.toml` `active_model` + custom `[[models]]`).
   - `src/shared/ui-chrome/companion-route.ts`, `src/main/window/companion-hub-window.ts`,
     `src/main/ipc/companion-hub/companion-hub-ipc.ts`, `src/preload/api/window-ui/companion-hub-bridge.ts`,
     `src/renderer/src/components/companion-hub/CompanionHubShell.tsx`,

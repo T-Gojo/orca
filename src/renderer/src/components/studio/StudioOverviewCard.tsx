@@ -9,8 +9,11 @@ import {
   Gauge,
   LayoutGrid,
   Square,
-  SquareTerminal
+  SquareTerminal,
+  X
 } from 'lucide-react'
+import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
+import { AccountUsageGauge } from '@/components/status-bar/accounts/AccountUsageGauge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -25,24 +28,43 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { SubagentClusterGlyph } from './StudioProjectConversations'
 import { openDetachedCompanionHub } from './StudioSidebar'
+import { hasPopulatedQuotaWindows, useStudioQuotaRows } from './studio-quota-bars'
 import {
   openStudioCliModal,
   toggleStudioDrawer,
   updateStudioUiState,
-  useStudioUiSelector,
-  type StudioDrawerId
+  useStudioUiSelector
 } from './studio-ui-store'
+import { toggleStudioWorkspaceTerminal } from './studio-workspace-terminal'
 
-// Fork: Antigravity-styled floating right Overview card (Review, Files, Terminal, Plugins, Subagents, Background Tasks).
+// Fork: dynamic floating right Overview card (disappears when an item/drawer opens and returns when closed).
 
-export function StudioOverviewCard(): React.JSX.Element | null {
+export function StudioOverviewCard(props: {
+  activeAgent: TuiAgent
+  hiddenByContext?: boolean
+}): React.JSX.Element | null {
   const t = useTranslate()
   const overviewOpen = useStudioUiSelector((s) => s.overviewOpen)
   const activeDrawer = useStudioUiSelector((s) => s.activeDrawer)
-  const draftAgent = useStudioUiSelector((s) => s.draftAgent)
-  const activeView = useAppStore((s) => s.activeView)
+  const cliModalRequest = useStudioUiSelector((s) => s.cliModalRequest)
 
-  const feed = useBackgroundTasksFeed(overviewOpen)
+  const shouldRender =
+    overviewOpen && !props.hiddenByContext && activeDrawer === 'none' && cliModalRequest === null
+
+  const feed = useBackgroundTasksFeed(shouldRender)
+
+  const quota = useStudioQuotaRows({
+    agent: props.activeAgent,
+    systemDefaultLabel: t('studio.slashModal.activeCliLogin', 'Active CLI account'),
+    savedAccountLabel: t('studio.slashModal.savedAccount', 'Saved account')
+  })
+
+  const activeAccountLimits = useMemo(() => {
+    const activeRow =
+      quota.primaryRows.find((r) => r.active && hasPopulatedQuotaWindows(r.limits)) ??
+      quota.primaryRows.find((r) => hasPopulatedQuotaWindows(r.limits))
+    return activeRow?.limits ?? null
+  }, [quota.primaryRows])
 
   const subagentEntries = useMemo(() => {
     const entries: { id: string; label: string; active: boolean; dispatchId: string | null }[] = []
@@ -72,113 +94,115 @@ export function StudioOverviewCard(): React.JSX.Element | null {
     [feed.items]
   )
 
-  if (!overviewOpen) {
+  if (!shouldRender) {
     return null
-  }
-
-  const navRow = (args: {
-    id: Exclude<StudioDrawerId, 'none'>
-    label: string
-    icon: React.ComponentType<{ className?: string }>
-  }): React.JSX.Element => {
-    const Icon = args.icon
-    const isActive = activeDrawer === args.id
-    return (
-      <button
-        type="button"
-        onClick={() => toggleStudioDrawer(args.id)}
-        className={cn(
-          'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors',
-          isActive
-            ? 'bg-studio-pill-active font-medium text-foreground'
-            : 'text-foreground/85 hover:bg-accent/60 hover:text-foreground'
-        )}
-      >
-        <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="truncate">{args.label}</span>
-      </button>
-    )
   }
 
   return (
     <aside
+      data-studio-overview-card="true"
       aria-label={t('studio.overview.ariaLabel', 'Conversation overview')}
-      className="m-3 flex max-h-[calc(100%-1.5rem)] w-[264px] shrink-0 select-none flex-col self-start overflow-hidden rounded-xl border border-studio-card-border bg-studio-card shadow-xs"
+      className="absolute end-3 top-2 z-20 flex max-h-[calc(100%-1rem)] w-[244px] select-none flex-col overflow-hidden rounded-xl border border-studio-card-border bg-popover text-popover-foreground shadow-floating"
     >
-      <div className="flex items-center justify-between px-3.5 pt-3 pb-1.5">
+      <div className="flex items-center justify-between px-3 pt-2.5 pb-1">
         <span className="text-xs font-medium text-muted-foreground">
           {t('studio.overview.title', 'Overview')}
         </span>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t('studio.overview.moreOptions', 'Overview options')}
-            >
-              <EllipsisVertical className="size-3.5 text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-60">
-            <DropdownMenuItem onSelect={() => openDetachedCompanionHub('boards')}>
-              <ExternalLink className="size-3.5" />
-              <span>{t('studio.overview.openBoards', 'Open Project Boards (Companion)')}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => openDetachedCompanionHub('ecosystem')}>
-              <ExternalLink className="size-3.5" />
-              <span>{t('studio.overview.openEcosystem', 'Open OpenClaw & Hermes Hub')}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => openDetachedCompanionHub('bots')}>
-              <ExternalLink className="size-3.5" />
-              <span>{t('studio.overview.openBots', 'Open Bots & Rooms')}</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => updateStudioUiState({ shellMode: 'workbench' })}>
-              <LayoutGrid className="size-3.5" />
-              <span>{t('studio.overview.switchWorkbench', 'Switch to Classic Workbench')}</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center gap-0.5">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t('studio.overview.moreOptions', 'Overview options')}
+              >
+                <EllipsisVertical className="size-3.5 text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem onSelect={() => openDetachedCompanionHub('boards')}>
+                <ExternalLink className="size-3.5" />
+                <span>{t('studio.overview.openBoards', 'Open Project Boards (Companion)')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => openDetachedCompanionHub('ecosystem')}>
+                <ExternalLink className="size-3.5" />
+                <span>{t('studio.overview.openEcosystem', 'Open OpenClaw & Hermes Hub')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => openDetachedCompanionHub('bots')}>
+                <ExternalLink className="size-3.5" />
+                <span>{t('studio.overview.openBots', 'Open Bots & Rooms')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => updateStudioUiState({ shellMode: 'workbench' })}>
+                <LayoutGrid className="size-3.5" />
+                <span>{t('studio.overview.switchWorkbench', 'Switch to Classic Workbench')}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('studio.overview.dismiss', 'Hide overview')}
+            onClick={() => updateStudioUiState({ overviewOpen: false })}
+          >
+            <X className="size-3.5 text-muted-foreground" />
+          </Button>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-0.5 px-2 pb-2">
-        {navRow({
-          id: 'review',
-          label: t('studio.overview.review', 'Review'),
-          icon: FileDiff
-        })}
-        {navRow({
-          id: 'files',
-          label: t('studio.overview.files', 'Files'),
-          icon: FileText
-        })}
-        {navRow({
-          id: 'terminal',
-          label: t('studio.overview.terminal', 'Terminal'),
-          icon: SquareTerminal
-        })}
+      <div className="flex flex-col gap-0.5 px-1.5 pb-2">
         <button
           type="button"
-          onClick={() => openStudioCliModal({ kind: 'usage', agent: draftAgent })}
+          onClick={() => toggleStudioDrawer('review')}
           className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs text-foreground/85 transition-colors hover:bg-accent/60 hover:text-foreground"
         >
-          <Gauge className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate">{t('studio.overview.usage', 'Quota & Usage')}</span>
+          <FileDiff className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="truncate">{t('studio.overview.review', 'Review')}</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => toggleStudioDrawer('files')}
+          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs text-foreground/85 transition-colors hover:bg-accent/60 hover:text-foreground"
+        >
+          <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="truncate">{t('studio.overview.files', 'Files')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => toggleStudioWorkspaceTerminal()}
+          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs text-foreground/85 transition-colors hover:bg-accent/60 hover:text-foreground"
+        >
+          <SquareTerminal className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="truncate">{t('studio.overview.terminal', 'Terminal')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openStudioCliModal({ kind: 'usage', agent: props.activeAgent })}
+          className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-foreground/85 transition-colors hover:bg-accent/60 hover:text-foreground"
+        >
+          <span className="flex min-w-0 items-center gap-2.5">
+            <Gauge className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="truncate">{t('studio.overview.usage', 'Quota & Usage')}</span>
+          </span>
+          {activeAccountLimits ? (
+            <AccountUsageGauge limits={activeAccountLimits} isFetching={quota.refreshing} />
+          ) : null}
+        </button>
+
         <button
           type="button"
           onClick={() => {
             updateStudioUiState({ newConversationOpen: false })
             useAppStore.getState().setActiveView('skills')
           }}
-          className={cn(
-            'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors',
-            activeView === 'skills'
-              ? 'bg-studio-pill-active font-medium text-foreground'
-              : 'text-foreground/85 hover:bg-accent/60 hover:text-foreground'
-          )}
+          className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-foreground/85 transition-colors hover:bg-accent/60 hover:text-foreground"
         >
           <span className="flex items-center gap-2.5">
             <Blocks className="size-3.5 shrink-0 text-muted-foreground" />
@@ -188,85 +212,81 @@ export function StudioOverviewCard(): React.JSX.Element | null {
         </button>
       </div>
 
-      <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <div className="border-t border-studio-card-border px-3.5 py-2.5">
-          <div className="mb-1.5 flex items-center gap-2">
-            <span className="text-2xs font-medium text-muted-foreground">
-              {t('studio.overview.subagents', 'Subagents')}
-            </span>
-            <span className="tabular-nums text-2xs text-muted-foreground">
-              {subagentEntries.length}
-            </span>
-          </div>
-          {subagentEntries.length === 0 ? (
-            <p className="text-2xs text-muted-foreground/70">
-              {t('studio.overview.noSubagents', 'No active subagents')}
-            </p>
-          ) : (
-            <div className="flex flex-col gap-1">
-              {subagentEntries.map((sub) => (
-                <div
-                  key={sub.id}
-                  className="flex items-center justify-between gap-2 rounded-md py-1 text-xs text-foreground/90"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <SubagentClusterGlyph
-                      className={sub.active ? 'text-studio-send-accent' : 'text-muted-foreground'}
-                    />
-                    <span className="truncate" title={sub.label}>
-                      {sub.label}
+      {subagentEntries.length > 0 || shellTasks.length > 0 ? (
+        <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {subagentEntries.length > 0 ? (
+            <div className="border-t border-studio-card-border px-3 py-2">
+              <div className="mb-1 flex items-center gap-2">
+                <span className="text-2xs font-medium text-muted-foreground">
+                  {t('studio.overview.subagents', 'Subagents')}
+                </span>
+                <span className="tabular-nums text-2xs text-muted-foreground">
+                  {subagentEntries.length}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                {subagentEntries.map((sub) => (
+                  <div
+                    key={sub.id}
+                    className="flex items-center justify-between gap-2 rounded-md py-0.5 text-xs text-foreground/90"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <SubagentClusterGlyph
+                        className={sub.active ? 'text-studio-send-accent' : 'text-muted-foreground'}
+                      />
+                      <span className="truncate" title={sub.label}>
+                        {sub.label}
+                      </span>
                     </span>
-                  </span>
-                  {sub.dispatchId ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={t('studio.overview.stopSubagent', 'Stop subagent')}
-                      onClick={() => feed.stopWorker(sub.dispatchId!)}
-                    >
-                      <Square className="size-3 text-muted-foreground" />
-                    </Button>
-                  ) : null}
-                </div>
-              ))}
+                    {sub.dispatchId ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={t('studio.overview.stopSubagent', 'Stop subagent')}
+                        onClick={() => feed.stopWorker(sub.dispatchId!)}
+                      >
+                        <Square className="size-3 text-muted-foreground" />
+                      </Button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
             </div>
-          )}
-        </div>
+          ) : null}
 
-        <div className="border-t border-studio-card-border px-3.5 py-2.5">
-          <div className="mb-1.5 flex items-center gap-2">
-            <span className="text-2xs font-medium text-muted-foreground">
-              {t('studio.overview.backgroundTasks', 'Background Tasks')}
-            </span>
-            <span className="tabular-nums text-2xs text-muted-foreground">{shellTasks.length}</span>
-          </div>
-          {shellTasks.length === 0 ? (
-            <p className="text-2xs text-muted-foreground/70">
-              {t('studio.overview.noBackgroundTasks', 'No running tasks')}
-            </p>
-          ) : (
-            <div className="flex flex-col gap-1">
-              {shellTasks.map((task) => (
-                <div
-                  key={task.id}
-                  className="flex items-center justify-between gap-2 rounded-md py-1 text-xs text-foreground/90"
-                >
-                  <span className="truncate" title={task.title}>
-                    {task.title}
-                  </span>
-                  <span
-                    className={cn(
-                      'size-1.5 shrink-0 rounded-full',
-                      task.isActive ? 'bg-studio-send-accent' : 'bg-muted-foreground/40'
-                    )}
-                  />
-                </div>
-              ))}
+          {shellTasks.length > 0 ? (
+            <div className="border-t border-studio-card-border px-3 py-2">
+              <div className="mb-1 flex items-center gap-2">
+                <span className="text-2xs font-medium text-muted-foreground">
+                  {t('studio.overview.backgroundTasks', 'Background Tasks')}
+                </span>
+                <span className="tabular-nums text-2xs text-muted-foreground">
+                  {shellTasks.length}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                {shellTasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className="flex items-center justify-between gap-2 rounded-md py-0.5 text-xs text-foreground/90"
+                  >
+                    <span className="truncate" title={task.title}>
+                      {task.title}
+                    </span>
+                    <span
+                      className={cn(
+                        'size-1.5 shrink-0 rounded-full',
+                        task.isActive ? 'bg-studio-send-accent' : 'bg-muted-foreground/40'
+                      )}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
-          )}
+          ) : null}
         </div>
-      </div>
+      ) : null}
     </aside>
   )
 }

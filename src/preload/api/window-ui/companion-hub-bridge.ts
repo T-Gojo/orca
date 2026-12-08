@@ -1,4 +1,5 @@
 import { ipcRenderer } from 'electron'
+import type { StudioCliModelDiscoveryResult } from '../../../shared/studio/studio-cli-models'
 import type {
   StudioCliSlashCommandRequest,
   StudioCliSlashCommandResult
@@ -15,6 +16,7 @@ export type CompanionHubApi = {
   runCliSlashCommand: (
     request: StudioCliSlashCommandRequest
   ) => Promise<StudioCliSlashCommandResult>
+  discoverCliModels: (agent: string) => Promise<StudioCliModelDiscoveryResult>
 }
 
 export const companionHubApi: CompanionHubApi = {
@@ -27,5 +29,6 @@ export const companionHubApi: CompanionHubApi = {
     ipcRenderer.on('companionHub:navigateSection', handler)
     return () => ipcRenderer.removeListener('companionHub:navigateSection', handler)
   },
-  runCliSlashCommand: (request) => ipcRenderer.invoke('companionHub:runCliSlashCommand', request)
+  runCliSlashCommand: (request) => ipcRenderer.invoke('companionHub:runCliSlashCommand', request),
+  discoverCliModels: (agent) => ipcRenderer.invoke('companionHub:discoverCliModels', agent)
 }

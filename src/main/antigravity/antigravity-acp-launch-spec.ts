@@ -96,7 +96,8 @@ const AGY_SESSION_MODEL_DISCOVERY: AcpSessionModelDiscovery = {
   kind: 'session',
   listingNamesConfiguredModel: false,
   inPrivateFolder: true,
-  listsOnDemand: true,
+  // Fork: prewarm Antigravity's real model catalog at startup on macOS & Windows (only Linux keyrings prompt).
+  ...(process.platform === 'linux' ? { listsOnDemand: true } : {}),
   discardSession: discardAgyListingSession
 }
 

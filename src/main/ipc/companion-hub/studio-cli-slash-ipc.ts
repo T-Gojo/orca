@@ -26,7 +26,7 @@ function stripAnsi(raw: string): string {
     .replace(/^[^\n]*\r(?!\n)/gm, '')
 }
 
-function buildSearchDirectories(): string[] {
+export function buildSearchDirectories(): string[] {
   const home = homedir()
   const dirs: string[] = []
   if (process.platform === 'win32') {
@@ -62,7 +62,7 @@ function buildSearchDirectories(): string[] {
   return [...new Set(dirs)]
 }
 
-async function resolveOfficialCliProgram(baseName: string): Promise<string> {
+export async function resolveOfficialCliProgram(baseName: string): Promise<string> {
   const dirs = buildSearchDirectories()
   const suffixes = process.platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : ['']
   const mode = process.platform === 'win32' ? constants.F_OK : constants.X_OK

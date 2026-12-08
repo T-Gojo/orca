@@ -1,5 +1,7 @@
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { ANTIGRAVITY_LEVEL_SUFFIX } from '../../../../shared/agent-session/options/catalog-providers/agent-session-option-catalog-antigravity'
+import { getAgentSessionOptionLaunchCatalog } from '../../../../shared/agent-session/options/agent-session-option-catalog'
 import { isNativeChatSupportedAgent } from '../../../../shared/native-chat/native-chat-agent-support'
 import { isStructuredTab } from '../../../../shared/agent-session/view/structured-agent-session-tab'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
@@ -12,9 +14,13 @@ import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-a
 import { activateTerminalTabOnOwner } from '@/lib/workspace/tabs/terminal-tab-owner-activation'
 import { useAppStore } from '@/store/index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
-import { updateStudioUiState, type StudioPermissionLevel } from './studio-ui-store'
+import {
+  getStudioUiState,
+  updateStudioUiState,
+  type StudioPermissionLevel
+} from './studio-ui-store'
 
-// Fork: unified official-CLI launcher & conversation activator across all 44 Orca CLIs.
+// Fork: unified official-CLI launcher, workspace terminal drawer toggle, & conversation activator across all 44 Orca CLIs.
 
 const STRUCTURED_OR_TRANSCRIPT_FALLBACK = new Set<string>([
   'antigravity',
@@ -60,23 +66,65 @@ function mapStudioPermissionToStructuredMode(level: StudioPermissionLevel): stri
   return 'default'
 }
 
-function extraCliArgsForPermission(
-  agent: TuiAgent,
+function shellQuoteArg(value: string): string {
+  return /^[a-zA-Z0-9._:/@-]+$/.test(value) ? value : JSON.stringify(value)
+}
+
+function buildPtyCliArgs(args: {
+  agent: TuiAgent
   level: StudioPermissionLevel
-): string | undefined {
-  if (agent === 'mistral-vibe') {
-    if (level === 'turbo') {
-      return '--approval-policy auto-approve'
+  model?: string | null
+  effort?: string | null
+}): string | undefined {
+  const parts: string[] = []
+  if (args.agent === 'mistral-vibe') {
+    if (args.level === 'turbo') {
+      parts.push('--approval-policy', 'auto-approve')
+    } else if (args.level === 'auto') {
+      parts.push('--approval-policy', 'smart-approve')
+    } else {
+      parts.push('--approval-policy', 'ask')
     }
-    if (level === 'auto') {
-      return '--approval-policy smart-approve'
+    if (args.model) {
+      parts.push('--model', shellQuoteArg(args.model))
     }
-    return '--approval-policy ask'
+    if (args.effort) {
+      parts.push('--thinking', shellQuoteArg(args.effort))
+    }
+    return parts.join(' ')
   }
-  if (agent === 'aider' && level === 'turbo') {
-    return '--yes-always'
+  if (args.agent === 'aider') {
+    if (args.level === 'turbo') {
+      parts.push('--yes-always')
+    }
+    if (args.model) {
+      parts.push('--model', shellQuoteArg(args.model))
+    }
+    return parts.length > 0 ? parts.join(' ') : undefined
   }
-  return undefined
+  if (args.model && !getAgentSessionOptionLaunchCatalog(args.agent)) {
+    parts.push('--model', shellQuoteArg(args.model))
+  }
+  return parts.length > 0 ? parts.join(' ') : undefined
+}
+
+function normalizeStructuredModelAndEffort(
+  agent: TuiAgent,
+  rawModel?: string | null,
+  rawEffort?: string | null
+): { model?: string; effort?: string } {
+  const model = rawModel?.trim() || undefined
+  const effort = rawEffort?.trim() || undefined
+  if (!model) {
+    return effort ? { effort } : {}
+  }
+  if (agent === 'antigravity' && !effort) {
+    const match = ANTIGRAVITY_LEVEL_SUFFIX.exec(model)
+    if (match && match[1] && match[2] && !model.startsWith('gpt-oss-')) {
+      return { model: match[1], effort: match[2] }
+    }
+  }
+  return { model, ...(effort ? { effort } : {}) }
 }
 
 export function resolveDefaultStudioWorktreeId(): string | null {
@@ -99,6 +147,9 @@ export function launchStudioCliConversation(args: {
   prompt?: string
   worktreeId?: string | null
   permission: StudioPermissionLevel
+  model?: string | null
+  effort?: string | null
+  launchAccountId?: string | null
   attachedFiles?: readonly string[]
 }): boolean {
   const store = useAppStore.getState()
@@ -115,6 +166,12 @@ export function launchStudioCliConversation(args: {
     activateAndRevealWorktree(targetWorktreeId)
   }
 
+  const ui = getStudioUiState()
+  const chosenModel =
+    args.model !== undefined ? args.model : (ui.draftModelByAgent[args.agent] ?? null)
+  const chosenEffort =
+    args.effort !== undefined ? args.effort : (ui.draftEffortByAgent[args.agent] ?? null)
+
   const trimmed = args.prompt?.trim() ?? ''
   const attachmentPrefix =
     args.attachedFiles && args.attachedFiles.length > 0
@@ -122,10 +179,26 @@ export function launchStudioCliConversation(args: {
       : ''
   const fullPrompt = `${attachmentPrefix}${trimmed}`.trim()
   const structured = isStructuredChatCli(args.agent)
-  const cliArgs = structured ? undefined : extraCliArgsForPermission(args.agent, args.permission)
+  const normalized = normalizeStructuredModelAndEffort(args.agent, chosenModel, chosenEffort)
+  const cliArgs = structured
+    ? undefined
+    : buildPtyCliArgs({
+        agent: args.agent,
+        level: args.permission,
+        model: chosenModel,
+        effort: chosenEffort
+      })
+
+  const sharedOptions: Record<string, string> = {
+    [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: mapStudioPermissionToStructuredMode(args.permission),
+    ...(normalized.model ? { model: normalized.model } : {}),
+    ...(normalized.effort ? { effort: normalized.effort } : {})
+  }
 
   updateStudioUiState({
     newConversationOpen: false,
+    activeDrawer: 'none',
+    terminalReturnTarget: null,
     draftAgent: args.agent,
     draftPermission: args.permission,
     draftTargetWorktreeId: targetWorktreeId
@@ -138,15 +211,12 @@ export function launchStudioCliConversation(args: {
     preferredSurface: 'chat',
     ...(structured ? { requestedSurface: 'chat' as const } : {}),
     ...(structured
-      ? {
-          chatSessionOptions: {
-            [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: mapStudioPermissionToStructuredMode(
-              args.permission
-            )
-          }
-        }
-      : {}),
+      ? { chatSessionOptions: sharedOptions }
+      : getAgentSessionOptionLaunchCatalog(args.agent)
+        ? { sessionOptions: sharedOptions }
+        : {}),
     ...(cliArgs ? { agentArgs: cliArgs } : {}),
+    ...(args.launchAccountId ? { launchAccountId: args.launchAccountId } : {}),
     ...(fullPrompt ? { prompt: fullPrompt, promptDelivery: 'auto-submit' as const } : {}),
     activate: true
   })
@@ -156,7 +226,11 @@ export function launchStudioCliConversation(args: {
 
 export function activateStudioConversation(worktreeId: string, tab: Tab): void {
   const store = useAppStore.getState()
-  updateStudioUiState({ newConversationOpen: false })
+  updateStudioUiState({
+    newConversationOpen: false,
+    activeDrawer: 'none',
+    terminalReturnTarget: null
+  })
   if (store.activeView !== 'terminal') {
     store.setActiveView('terminal')
   }

@@ -13,6 +13,7 @@ import {
   type AgentModelCatalogEntry,
   type AgentModelCatalogListing
 } from './agent-model-catalog-entry'
+import { configuredDeclarationModels } from './agent-model-catalog-models'
 import { AgentModelCatalogInternPool } from './agent-model-catalog-intern'
 import { isStructuredAgentId } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { isRecord } from '../../../shared/agent-status/child-work/agent-status-child-work-value-guards'
@@ -159,11 +160,7 @@ function parseEntry(
           const sameModelIds = Array.isArray(configured?.sameModelIds)
             ? configured.sameModelIds.filter((id): id is string => typeof id === 'string')
             : []
-          return agentModelCatalogEntry(
-            row.agent,
-            row.fingerprint,
-            parseListing(row.discovered, pool),
-            parseListing(row.live, pool),
+          const configuredRecord =
             configuredModelId && typeof configured?.at === 'number'
               ? {
                   modelId: configuredModelId,
@@ -172,6 +169,25 @@ function parseEntry(
                   at: configured.at
                 }
               : null
+          const parsedDiscovered = parseListing(row.discovered, pool)
+          const parsedLive = parseListing(row.live, pool)
+          // Fork: restore declaredDefaultEffort on persisted listings so effort labels ("High") render on cold start.
+          const withDeclared = (item: AgentModelCatalogListing | null) =>
+            item && configuredRecord
+              ? {
+                  ...item,
+                  models: configuredDeclarationModels(
+                    item.models.map((m) => ({ ...m })),
+                    configuredRecord
+                  )
+                }
+              : item
+          return agentModelCatalogEntry(
+            row.agent,
+            row.fingerprint,
+            withDeclared(parsedDiscovered),
+            withDeclared(parsedLive),
+            configuredRecord
           )
         })()
   return entry ? { ...entry, models: pool.internModelList(entry.models) } : null

@@ -31678,7 +31678,8 @@
     "drawer": {
       "reviewTitle": "Review Changes",
       "filesTitle": "Project Files",
-      "close": "Close panel"
+      "close": "Close panel",
+      "backToOverview": "Back to Overview"
     },
     "permission": {
       "turbo": "Turbo",
@@ -31719,12 +31720,11 @@
       "terminal": "Terminal",
       "plugins": "Plugins",
       "subagents": "Subagents",
-      "noSubagents": "No active subagents",
       "stopSubagent": "Stop subagent",
       "backgroundTasks": "Background Tasks",
-      "noBackgroundTasks": "No running tasks",
       "toggle": "Toggle Overview",
-      "usage": "Quota & Usage"
+      "usage": "Quota & Usage",
+      "dismiss": "Hide overview"
     },
     "sidebar": {
       "newInProject": "New conversation in {{project}}",
@@ -31785,7 +31785,9 @@
       "usageTitle": "{{agent}} Quota & Usage",
       "cliTitle": "{{agent}} · /{{command}}",
       "close": "Close",
-      "durationMs": "{{ms}} ms"
+      "durationMs": "{{ms}} ms",
+      "activeCliLogin": "Active CLI account",
+      "savedAccount": "Saved account"
     },
     "slashMenu": {
       "ariaLabel": "CLI slash commands and skills",
@@ -31795,6 +31797,25 @@
       "skillsHeading": "Skills",
       "badgeSkill": "Skill",
       "noMatches": "No matching CLI slash commands or skills"
+    },
+    "handover": {
+      "triggerAria": "Current CLI: {{agent}}. Click to hand over session to another CLI",
+      "tooltip": "Hand over & continue this session in another CLI",
+      "heading": "Continue session in another CLI",
+      "modeFocused": "Focused",
+      "modeFull": "Full",
+      "searchPlaceholder": "Switch to Claude, Codex, Kiro, Vibe…",
+      "currentBadge": "Current",
+      "accountOptions": "Choose account…",
+      "freshTab": "Blank chat",
+      "switchedBlank": "Switched conversation to {{agent}}",
+      "continuedInAgent": "Continuing session with {{agent}}"
+    },
+    "modelPicker": {
+      "loading": "Loading models…",
+      "ariaLabel": "Select model: {{model}}",
+      "search": "Filter available models…",
+      "effort": "Effort"
     }
   },
   "companion": {

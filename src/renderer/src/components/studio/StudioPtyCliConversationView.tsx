@@ -22,18 +22,17 @@ import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import { StudioModelPicker } from './StudioModelPicker'
 import { StudioSlashCommandPopover } from './StudioSlashCommandPopover'
+import {
+  readCachedPtyConversation,
+  writeCachedPtyConversation,
+  type StudioPtyBridgeTurn
+} from './studio-pty-transcript-cache'
 import { toggleStudioDrawer, updateStudioUiState, useStudioUiSelector } from './studio-ui-store'
 import { useStudioSlashComposer } from './use-studio-slash-composer'
 
 // Fork: clean Antigravity-styled conversation bridge for TUI-only official CLIs (e.g. mistral-vibe, aider, openclaw).
-
-type BridgeTurn = {
-  id: string
-  role: 'user' | 'assistant'
-  text: string
-  createdAt: number
-}
 
 function stripAnsiSequences(raw: string): string {
   const esc = String.fromCharCode(0x1b)
@@ -52,12 +51,20 @@ export function StudioPtyCliConversationView(props: {
   const t = useTranslate()
   const permission = useStudioUiSelector((s) => s.draftPermission)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  const [turns, setTurns] = useState<BridgeTurn[]>([])
-  const [liveOutput, setLiveOutput] = useState('')
+  const [turns, setTurns] = useState<StudioPtyBridgeTurn[]>(
+    () => readCachedPtyConversation(props.ptyId).turns
+  )
+  const [liveOutput, setLiveOutput] = useState(
+    () => readCachedPtyConversation(props.ptyId).liveOutput
+  )
   const [traceExpanded, setTraceExpanded] = useState(true)
   const [draft, setDraft] = useState('')
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const agentLabel = getAgentLabel(props.agent)
+
+  useEffect(() => {
+    writeCachedPtyConversation(props.ptyId, { turns, liveOutput })
+  }, [liveOutput, props.ptyId, turns])
 
   useEffect(() => {
     const ptyId = props.ptyId
@@ -250,6 +257,8 @@ export function StudioPtyCliConversationView(props: {
                 <SquareTerminal className="size-3.5" />
                 <span>{t('studio.overview.terminal', 'Terminal')}</span>
               </Button>
+
+              <StudioModelPicker agent={props.agent} worktreeId={activeWorktreeId} />
             </div>
 
             <div className="flex items-center gap-1.5">

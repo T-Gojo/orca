@@ -38,6 +38,7 @@ import {
   type AcpLaunchInvocationDeps
 } from '../launch/acp-structured-launch-resolution'
 import {
+  buildAcpModelProbeResult,
   readSessionModels,
   type AcpModelCatalogConnection,
   type AcpModelCatalogSessionConnection
@@ -132,6 +133,7 @@ export function createAcpModelCatalogProbe(
         const gate = enterAcpListingGate(spec.launchGate, options.signal)
         let models: AgentSessionModelOption[]
         let attemptedModels: string[] | undefined
+        let sessionConfigured: { model?: string; effort?: string } | undefined
         try {
           await prepareAcpListingAccount(spec, env, antigravityChatAuth, () =>
             assertStructuredAgentResolutionCurrent(operation)
@@ -261,6 +263,7 @@ export function createAcpModelCatalogProbe(
             }
             models = result.models
             attemptedModels = result.attemptedModels
+            sessionConfigured = result.configured
           } else {
             models = await runAgentModelCatalogSession(
               () =>
@@ -279,18 +282,7 @@ export function createAcpModelCatalogProbe(
         } finally {
           gate.leave()
         }
-        if (models.length === 0) {
-          throw new Error(`${spec.agent} listed no models`)
-        }
-        const fastModeSupport = models.some((model) => model.supportsFastMode === true)
-          ? { supported: true as const }
-          : undefined
-        return {
-          models,
-          origin: 'probe' as const,
-          ...(fastModeSupport ? { fastModeSupport } : {}),
-          ...(attemptedModels ? { attemptedModels } : {})
-        }
+        return buildAcpModelProbeResult(spec.agent, models, attemptedModels, sessionConfigured)
       }
     }
   }

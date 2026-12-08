@@ -224,10 +224,11 @@ export function agentModelCatalogEntryWithSuccess(
     return null
   }
   const { agent, fingerprint } = identity
+  // Fork: apply configured model & effort from ACP at-rest discovery probes too (Antigravity, Kiro, OpenCode, Cursor, Grok, etc.).
   const listing: AgentModelCatalogListing = {
     models: configuredDeclarationModels(
       models.map((model) => ({ ...model })),
-      agent === 'pi' && source === 'discovery' && success.configured?.model
+      source === 'discovery' && success.configured?.model
         ? { modelId: success.configured.model, effort: success.configured.effort }
         : undefined
     ),
@@ -236,13 +237,13 @@ export function agentModelCatalogEntryWithSuccess(
     at
   }
   let configured = previous?.configured ?? null
-  if (agent === 'pi' && source === 'discovery') {
-    const { model, effort } = success.configured ?? {}
-    if (model) {
-      const facts = configuredDefaultFacts({ modelId: model, effort }, configured)
-      configured = facts && { ...facts, at }
+  if (source === 'discovery' && success.configured?.model) {
+    const { model, effort } = success.configured
+    const facts = configuredDefaultFacts({ modelId: model, effort }, configured)
+    configured = facts && { ...facts, at }
+    if (agent === 'pi') {
+      return agentModelCatalogEntry(agent, fingerprint, listing, null, configured)
     }
-    return agentModelCatalogEntry(agent, fingerprint, listing, null, configured)
   }
   return source === 'discovery'
     ? agentModelCatalogEntry(agent, fingerprint, listing, previous?.live ?? null, configured)

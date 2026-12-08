@@ -24,11 +24,16 @@ import { useAppStore } from '@/store/index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { openDetachedCompanionHub } from './StudioSidebar'
 import {
+  handoverActiveStudioSessionToAgent,
+  openActiveStudioHandoverDialog,
+  resolveHandoverTargetAgent
+} from './studio-session-handover'
+import {
   openStudioCliModal,
   openStudioNewConversation,
-  toggleStudioDrawer,
   updateStudioUiState
 } from './studio-ui-store'
+import { toggleStudioWorkspaceTerminal } from './studio-workspace-terminal'
 
 // Fork: executes Studio-intercepted & official-CLI slash commands across NativeChatView and Studio composers.
 
@@ -53,7 +58,11 @@ function resolveWorktreePath(worktreeId: string | null | undefined): string | un
   return undefined
 }
 
-function executeStudioUiTarget(target: StudioUiSlashTarget, worktreeId?: string | null): void {
+function executeStudioUiTarget(
+  target: StudioUiSlashTarget,
+  worktreeId?: string | null,
+  extraArgs?: string
+): void {
   const store = useAppStore.getState()
   switch (target) {
     case 'review':
@@ -65,8 +74,7 @@ function executeStudioUiTarget(target: StudioUiSlashTarget, worktreeId?: string 
       updateStudioUiState({ activeDrawer: 'files' })
       return
     case 'terminal':
-      store.setActiveView('terminal')
-      toggleStudioDrawer('terminal')
+      toggleStudioWorkspaceTerminal()
       return
     case 'plugins':
       store.setActiveView('skills')
@@ -83,19 +91,21 @@ function executeStudioUiTarget(target: StudioUiSlashTarget, worktreeId?: string 
     case 'new-conversation':
       store.setActiveView('terminal')
       openStudioNewConversation(worktreeId ?? store.activeWorktreeId)
+      return
+    case 'handover': {
+      const targetCli = extraArgs ? resolveHandoverTargetAgent(extraArgs) : null
+      if (targetCli) {
+        void handoverActiveStudioSessionToAgent(targetCli, 'focused')
+      } else {
+        void openActiveStudioHandoverDialog()
+      }
+    }
   }
 }
 
-export function matchesStudioInterceptedSlashDraft(
-  agent: string,
-  draft: string,
-  options?: { allowCodexNativeUsage?: boolean }
-): boolean {
+export function matchesStudioInterceptedSlashDraft(agent: string, draft: string): boolean {
   const parsed = parseLeadingSlashCommand(draft)
   if (!parsed) {
-    return false
-  }
-  if (options?.allowCodexNativeUsage && agent === 'codex' && parsed.name === 'usage') {
     return false
   }
   const entry = resolveStudioSlashEntry(agent, parsed.name)
@@ -106,14 +116,10 @@ export function tryExecuteStudioSlashCommand(args: {
   draft: string
   agent: string
   worktreeId?: string | null
-  allowCodexNativeUsage?: boolean
   stageWithoutSession?: boolean
 }): boolean {
   const parsed = parseLeadingSlashCommand(args.draft)
   if (!parsed) {
-    return false
-  }
-  if (args.allowCodexNativeUsage && args.agent === 'codex' && parsed.name === 'usage') {
     return false
   }
   const tuiAgent = toStudioAgent(args.agent)
@@ -135,7 +141,7 @@ export function tryExecuteStudioSlashCommand(args: {
       return true
     }
     if (entry.actionKind === 'studio-ui' && entry.studioTarget) {
-      executeStudioUiTarget(entry.studioTarget, args.worktreeId)
+      executeStudioUiTarget(entry.studioTarget, args.worktreeId, parsed.args)
       return true
     }
   }
@@ -179,7 +185,6 @@ export function consumeStudioSlashInNativeChat(args: {
   agent: AgentType
   structuredWorktreeId?: string
   terminalTabId: string
-  allowCodexNativeUsage: boolean
   stripLeadingOnly?: boolean
   editor: {
     textareaRef: RefObject<NativeChatComposerInput | null>
@@ -193,14 +198,7 @@ export function consumeStudioSlashInNativeChat(args: {
   const worktreeId =
     args.structuredWorktreeId ??
     findNativeChatTabOwnerWorktreeId(useAppStore.getState(), args.terminalTabId)
-  if (
-    !tryExecuteStudioSlashCommand({
-      draft: args.draft,
-      agent: args.agent,
-      worktreeId,
-      allowCodexNativeUsage: args.allowCodexNativeUsage
-    })
-  ) {
+  if (!tryExecuteStudioSlashCommand({ draft: args.draft, agent: args.agent, worktreeId })) {
     return false
   }
   args.clearSkillOrigin?.()
@@ -236,14 +234,12 @@ export function useStudioNativeChatSlashCommand(args: {
 }): NativeChatResumeCommand {
   const { structuredTransport, agent, terminalTabId, picker, editor, setNotice } = args
   const { autocomplete, isPickedSkill, clearSkillOrigin } = picker
-  const allowCodexNativeUsage = structuredTransport?.accountUsage !== undefined
   const structuredWorktreeId = structuredTransport?.worktreeId
 
   const matchesDraft = useCallback(
     (draft: string): boolean =>
-      !isPickedSkill(draft) &&
-      matchesStudioInterceptedSlashDraft(agent, draft, { allowCodexNativeUsage }),
-    [agent, allowCodexNativeUsage, isPickedSkill]
+      !isPickedSkill(draft) && matchesStudioInterceptedSlashDraft(agent, draft),
+    [agent, isPickedSkill]
   )
 
   const consume = useCallback(
@@ -254,19 +250,10 @@ export function useStudioNativeChatSlashCommand(args: {
         agent,
         structuredWorktreeId,
         terminalTabId,
-        allowCodexNativeUsage,
         editor,
         setNotice
       }),
-    [
-      agent,
-      allowCodexNativeUsage,
-      editor,
-      isPickedSkill,
-      setNotice,
-      structuredWorktreeId,
-      terminalTabId
-    ]
+    [agent, editor, isPickedSkill, setNotice, structuredWorktreeId, terminalTabId]
   )
 
   const interceptPick = useCallback(
@@ -282,7 +269,6 @@ export function useStudioNativeChatSlashCommand(args: {
             agent,
             structuredWorktreeId,
             terminalTabId,
-            allowCodexNativeUsage,
             stripLeadingOnly: true,
             editor,
             setNotice,
@@ -293,16 +279,7 @@ export function useStudioNativeChatSlashCommand(args: {
         }
         pick(item)
       },
-    [
-      agent,
-      allowCodexNativeUsage,
-      autocomplete,
-      clearSkillOrigin,
-      editor,
-      setNotice,
-      structuredWorktreeId,
-      terminalTabId
-    ]
+    [agent, autocomplete, clearSkillOrigin, editor, setNotice, structuredWorktreeId, terminalTabId]
   )
 
   return useMemo(

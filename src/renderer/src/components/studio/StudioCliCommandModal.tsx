@@ -1,14 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, Copy, Loader2, RefreshCw, Settings, Terminal, X } from 'lucide-react'
-import type {
-  ProviderRateLimits,
-  RateLimitState
-} from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { normalizeUsagePercentageDisplay } from '../../../../shared/agent-usage/display/usage-percentage-display'
+import React, { useCallback, useEffect, useState } from 'react'
 import {
-  mapAgentToRateLimitProvider,
-  type StudioCliSlashCommandResult
-} from '../../../../shared/studio/studio-cli-slash-catalog'
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Loader2,
+  RefreshCw,
+  Settings,
+  Terminal,
+  X
+} from 'lucide-react'
+import { normalizeUsagePercentageDisplay } from '../../../../shared/agent-usage/display/usage-percentage-display'
+import type { StudioCliSlashCommandResult } from '../../../../shared/studio/studio-cli-slash-catalog'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { ProviderIdentityCard } from '@/components/status-bar/accounts/ProviderIdentityCard'
 import { Button } from '@/components/ui/button'
@@ -16,31 +19,50 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import { hasPopulatedQuotaWindows, useStudioQuotaRows } from './studio-quota-bars'
 import {
   closeStudioCliModal,
   useStudioUiSelector,
   type StudioCliModalRequest
 } from './studio-ui-store'
 
-// Fork: renders live official-CLI `/usage` quota cards and non-interactive CLI slash command output (`/help`, `/credits`, `/agents`, etc.).
+// Fork: renders live visual progress-bar quota cards across all CLIs/accounts and non-interactive CLI slash output.
 
-function extractProvidersFromState(state: RateLimitState | null): ProviderRateLimits[] {
-  if (!state) {
-    return []
+async function runAgyUsageCliCommand(): Promise<StudioCliSlashCommandResult | null> {
+  if (!window.api.companionHub?.runCliSlashCommand) {
+    return null
   }
-  const candidates: (ProviderRateLimits | null | undefined)[] = [
-    state.antigravity,
-    state.claude,
-    state.codex,
-    state.kiro,
-    state.cursor,
-    state.grok,
-    state.kimi,
-    state.opencodeGo,
-    state.zcode,
-    state.minimax
-  ]
-  return candidates.filter((item): item is ProviderRateLimits => Boolean(item))
+  return window.api.companionHub
+    .runCliSlashCommand({ agent: 'antigravity', command: 'usage' })
+    .catch(() => null)
+}
+
+async function runModalCliSlashCommand(
+  request: Extract<StudioCliModalRequest, { kind: 'cli-output' }>
+): Promise<StudioCliSlashCommandResult> {
+  if (!window.api.companionHub?.runCliSlashCommand) {
+    return {
+      ok: false,
+      invocation: request.command,
+      stdout: '',
+      stderr: 'Official CLI slash runner bridge unavailable.',
+      durationMs: 0
+    }
+  }
+  return window.api.companionHub
+    .runCliSlashCommand({
+      agent: request.agent,
+      command: request.command,
+      args: request.args,
+      cwd: request.cwd
+    })
+    .catch((err: unknown) => ({
+      ok: false,
+      invocation: request.command,
+      stdout: '',
+      stderr: err instanceof Error ? err.message : String(err),
+      durationMs: 0
+    }))
 }
 
 function UsageModalBody(props: {
@@ -48,60 +70,46 @@ function UsageModalBody(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const display = normalizeUsagePercentageDisplay(useAppStore((s) => s.usagePercentageDisplay))
-  const [rateState, setRateState] = useState<RateLimitState | null>(null)
   const [cliResult, setCliResult] = useState<StudioCliSlashCommandResult | null>(null)
-  const [refreshing, setRefreshing] = useState(true)
+  const [cliLoading, setCliLoading] = useState(props.request.agent === 'antigravity')
   const [showAllProviders, setShowAllProviders] = useState(false)
+  const [showRawCli, setShowRawCli] = useState(false)
 
-  const mappedProvider = mapAgentToRateLimitProvider(props.request.agent)
-
-  const runFetch = useCallback(
-    async (forceRefresh: boolean) => {
-      setRefreshing(true)
-      try {
-        const ratePromise = forceRefresh
-          ? window.api.rateLimits.refresh().catch(() => null)
-          : window.api.rateLimits.get().catch(() => null)
-        const cliPromise =
-          props.request.agent === 'antigravity' && window.api.companionHub?.runCliSlashCommand
-            ? window.api.companionHub
-                .runCliSlashCommand({ agent: 'antigravity', command: 'usage' })
-                .catch(() => null)
-            : Promise.resolve(null)
-
-        const [nextRate, nextCli] = await Promise.all([ratePromise, cliPromise])
-        if (nextRate) {
-          setRateState(nextRate)
-        }
-        if (nextCli) {
-          setCliResult(nextCli)
-        }
-      } finally {
-        setRefreshing(false)
-      }
-    },
-    [props.request.agent]
-  )
+  const runAgyProbe = useCallback(async () => {
+    if (props.request.agent !== 'antigravity') {
+      setCliLoading(false)
+      return
+    }
+    setCliLoading(true)
+    const nextCli = await runAgyUsageCliCommand()
+    if (nextCli) {
+      setCliResult(nextCli)
+    }
+    setCliLoading(false)
+  }, [props.request.agent])
 
   useEffect(() => {
-    void runFetch(false)
-    return window.api.rateLimits.onUpdate((updated) => {
-      setRateState(updated)
-    })
-  }, [runFetch])
+    void runAgyProbe()
+  }, [runAgyProbe])
 
-  const allProviders = useMemo(() => extractProvidersFromState(rateState), [rateState])
-  const primaryProvider = useMemo(
-    () =>
-      mappedProvider
-        ? (allProviders.find((entry) => entry.provider === mappedProvider) ?? null)
-        : null,
-    [allProviders, mappedProvider]
-  )
-  const otherProviders = useMemo(
-    () => allProviders.filter((entry) => entry.provider !== primaryProvider?.provider),
-    [allProviders, primaryProvider]
-  )
+  const quota = useStudioQuotaRows({
+    agent: props.request.agent,
+    systemDefaultLabel: t('studio.slashModal.activeCliLogin', 'Active CLI account'),
+    savedAccountLabel: t('studio.slashModal.savedAccount', 'Saved account'),
+    agyCliStdout: cliResult?.stdout,
+    autoRefreshOnMount: true
+  })
+
+  const busy = quota.refreshing || cliLoading
+  const populatedPrimary = quota.primaryRows.filter((r) => hasPopulatedQuotaWindows(r.limits))
+  const visibleRows =
+    populatedPrimary.length > 0
+      ? populatedPrimary
+      : quota.primaryRows.length > 0
+        ? quota.primaryRows
+        : quota.otherRows
+  const extraRows =
+    populatedPrimary.length > 0 || quota.primaryRows.length > 0 ? quota.otherRows : []
 
   return (
     <div className="flex flex-col gap-3 p-3.5 text-xs text-foreground">
@@ -114,10 +122,13 @@ function UsageModalBody(props: {
             type="button"
             variant="outline"
             size="xs"
-            disabled={refreshing}
-            onClick={() => void runFetch(true)}
+            disabled={busy}
+            onClick={() => {
+              void quota.refreshNow()
+              void runAgyProbe()
+            }}
           >
-            <RefreshCw className={refreshing ? 'size-3 animate-spin' : 'size-3'} />
+            <RefreshCw className={busy ? 'size-3 animate-spin' : 'size-3'} />
             <span>{t('studio.slashModal.refresh', 'Refresh')}</span>
           </Button>
           <Button
@@ -135,61 +146,81 @@ function UsageModalBody(props: {
         </div>
       </div>
 
-      {primaryProvider ? (
-        <ProviderIdentityCard p={primaryProvider} usagePercentageDisplay={display} />
-      ) : refreshing ? (
+      {visibleRows.length > 0 ? (
+        <div className="flex flex-col gap-3" data-studio-quota-bars="true">
+          {visibleRows.map((row) =>
+            row.limits ? (
+              <ProviderIdentityCard
+                key={`${row.provider}:${row.key}`}
+                p={row.limits}
+                accountLabel={row.label}
+                usagePercentageDisplay={display}
+              />
+            ) : null
+          )}
+        </div>
+      ) : busy ? (
         <div className="flex items-center gap-2 rounded-lg border border-studio-card-border bg-studio-card px-3 py-4 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" />
           <span>{t('studio.slashModal.loadingUsage', 'Reading live CLI quota usage…')}</span>
         </div>
-      ) : null}
-
-      {cliResult && (cliResult.stdout || cliResult.stderr) ? (
-        <div className="rounded-lg border border-studio-card-border bg-studio-card p-3">
-          <div className="mb-1.5 flex items-center justify-between gap-2 text-2xs text-muted-foreground">
-            <span className="flex items-center gap-1.5 font-mono">
-              <Terminal className="size-3" />
-              <span>{`$ ${cliResult.invocation}`}</span>
-            </span>
-            <span>
-              {t('studio.slashModal.durationMs', '{{ms}} ms', { ms: cliResult.durationMs })}
-            </span>
-          </div>
-          <pre className="scrollbar-sleek max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-2xs leading-relaxed text-foreground">
-            {cliResult.stdout || cliResult.stderr}
-          </pre>
-        </div>
-      ) : null}
-
-      {!primaryProvider && !cliResult && !refreshing ? (
+      ) : (
         <div className="rounded-lg border border-studio-card-border bg-studio-card px-3 py-3 text-xs text-muted-foreground">
           {t(
             'studio.slashModal.noDirectQuota',
             'No direct quota meter is registered for this CLI yet. Click Refresh or open Accounts in Settings to configure credentials.'
           )}
         </div>
-      ) : null}
+      )}
 
-      {otherProviders.length > 0 ? (
-        <div className="flex flex-col gap-2 pt-1">
+      {extraRows.length > 0 ? (
+        <div className="flex flex-col gap-2.5 pt-1">
           <button
             type="button"
             onClick={() => setShowAllProviders((prev) => !prev)}
-            className="self-start text-2xs font-medium text-muted-foreground hover:text-foreground"
+            className="flex items-center gap-1 self-start text-2xs font-medium text-muted-foreground hover:text-foreground"
           >
-            {showAllProviders
-              ? t('studio.slashModal.hideOtherClis', 'Hide other CLI quotas')
-              : t('studio.slashModal.showOtherClis', 'Show all configured CLI quotas')}
+            {showAllProviders ? (
+              <ChevronDown className="size-3" />
+            ) : (
+              <ChevronRight className="size-3" />
+            )}
+            <span>
+              {showAllProviders
+                ? t('studio.slashModal.hideOtherClis', 'Hide other CLI quotas')
+                : t('studio.slashModal.showOtherClis', 'Show all configured CLI quotas')}
+            </span>
           </button>
           {showAllProviders
-            ? otherProviders.map((prov) => (
-                <ProviderIdentityCard
-                  key={prov.provider}
-                  p={prov}
-                  usagePercentageDisplay={display}
-                />
-              ))
+            ? extraRows.map((row) =>
+                row.limits ? (
+                  <ProviderIdentityCard
+                    key={`${row.provider}:${row.key}`}
+                    p={row.limits}
+                    accountLabel={row.label}
+                    usagePercentageDisplay={display}
+                  />
+                ) : null
+              )
             : null}
+        </div>
+      ) : null}
+
+      {cliResult && (cliResult.stdout || cliResult.stderr) ? (
+        <div className="flex flex-col gap-1.5 pt-0.5">
+          <button
+            type="button"
+            onClick={() => setShowRawCli((prev) => !prev)}
+            className="flex items-center gap-1 self-start text-2xs text-muted-foreground hover:text-foreground"
+          >
+            {showRawCli ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+            <span className="font-mono">{`$ ${cliResult.invocation}`}</span>
+          </button>
+          {showRawCli ? (
+            <pre className="scrollbar-sleek max-h-40 overflow-auto rounded-lg border border-studio-card-border bg-studio-card p-3 whitespace-pre-wrap break-words font-mono text-2xs leading-relaxed text-foreground">
+              {cliResult.stdout || cliResult.stderr}
+            </pre>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -206,27 +237,9 @@ function CliOutputModalBody(props: {
 
   const execute = useCallback(async () => {
     setRunning(true)
-    try {
-      if (!window.api.companionHub?.runCliSlashCommand) {
-        setResult({
-          ok: false,
-          invocation: props.request.command,
-          stdout: '',
-          stderr: 'Official CLI slash runner bridge unavailable.',
-          durationMs: 0
-        })
-        return
-      }
-      const res = await window.api.companionHub.runCliSlashCommand({
-        agent: props.request.agent,
-        command: props.request.command,
-        args: props.request.args,
-        cwd: props.request.cwd
-      })
-      setResult(res)
-    } finally {
-      setRunning(false)
-    }
+    const res = await runModalCliSlashCommand(props.request)
+    setResult(res)
+    setRunning(false)
   }, [props.request])
 
   useEffect(() => {
