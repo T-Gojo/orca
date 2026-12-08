@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { getAntigravityAccountService } from '../antigravity/native-account-host'
+import { readKiroCliWhoamiEmail } from '../kiro/kiro-cli-whoami'
 import { getKiroAccountService } from '../kiro/kiro-account-host'
 import { getMistralAccountService } from '../mistral/mistral-account-host' // Fork: (FORK.md §10).
 import { probeAntigravityAccountUsage } from './antigravity-account-usage-probe'
@@ -17,6 +18,16 @@ import type { RateLimitService } from './service/rate-limit-service'
 
 /** Fork: reads each saved Kiro/Antigravity/Mistral account's usage without switching the CLI's login. */
 export function wireSavedAccountUsage(rateLimits: RateLimitService): void {
+  let cachedKiroWhoami: { email: string | null; expiresAt: number } | null = null
+  const resolveFallbackKiroWhoamiEmail = async (): Promise<string | null> => {
+    const now = Date.now()
+    if (cachedKiroWhoami && cachedKiroWhoami.expiresAt > now) {
+      return cachedKiroWhoami.email
+    }
+    const email = await readKiroCliWhoamiEmail()
+    cachedKiroWhoami = { email, expiresAt: now + 60_000 }
+    return email
+  }
   rateLimits.setAntigravityAccountsReader(async () => {
     const state = await (await getAntigravityAccountService({ runtime: 'host' })).listAccounts()
     return filterAntigravityAccountsForUsage({
@@ -40,8 +51,17 @@ export function wireSavedAccountUsage(rateLimits: RateLimitService): void {
   })
   rateLimits.setKiroAccountsReader(async () => {
     const state = await getKiroAccountService().listAccounts()
+    const currentEmail = state.currentAccount
+      ? (state.currentAccount.email ?? (await resolveFallbackKiroWhoamiEmail()))
+      : null
     return {
       activeAccountId: state.activeAccountId,
+      currentLogin: state.currentAccount
+        ? {
+            email: currentEmail,
+            authProvenance: state.currentAccount.userId
+          }
+        : null,
       accounts: state.accounts.map((account) => ({
         id: account.id,
         email: account.email,

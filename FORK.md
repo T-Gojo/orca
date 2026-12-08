@@ -1005,10 +1005,15 @@ standalone Electron window (`Orca Companion`):
       Overview overlay (`shadow-floating`) that automatically disappears when opening `Review`, `Files`, `Terminal`,
       `Quota & Usage`, or `Plugins` and returns when closed, hides empty `Subagents` / `Background Tasks` sections when
       idle, and embeds an inline `AccountUsageGauge` health bar.
-    - `studio-quota-bars.ts`, `StudioCliCommandModal.tsx`: visual `ProviderIdentityCard` + `UsageBar` (`tone="health"`)
-      progress bars across all CLIs and saved multi-accounts (Antigravity, Claude Code, Codex, Kiro, Mistral Vibe,
-      OpenCode, Cursor, Grok, Kimi, ZCode), including live `agy usage` CLI table parsing when `RateLimitState` has no
-      active Antigravity buckets.
+    - `studio-quota-bars.ts`, `StudioCliCommandModal.tsx`, `StudioProviderQuotaGroup.tsx`, `StudioOverviewCard.tsx`,
+      `ProviderIdentityCard.tsx`, `usage-account-limits-model.ts`, `saved-account-usage.ts`,
+      `saved-account-usage-wiring.ts`: visual `ProviderIdentityCard` + `UsageBar` (`tone="health"`) progress bars across all CLIs and saved multi-accounts
+      (Antigravity, Claude Code, Codex, Kiro, Mistral Vibe, OpenCode, Cursor, Grok, Kimi, ZCode), including live
+      `agy usage` CLI table parsing when `RateLimitState` has no active Antigravity buckets. Always attributes and
+      surfaces the actually logged-in CLI account first (`Active in CLI` badge, including unsaved live `kiro-cli` /
+      `agy` logins via `usageMetadata.account` + `kiro-cli whoami` fallback), pins `StudioOverviewCard`'s inline gauge
+      strictly to the active CLI login, and renders all other saved/older vault accounts below in compact minimized
+      single-line rows (`Saved accounts (N)`) that expand inline on click.
     - `StudioAgentHandoverMenu.tsx`, `studio-session-handover.ts`, `studio-pty-transcript-cache.ts`: interactive header
       CLI badge (`[Agent ▾]`) and `/handover [cli]` (`/handoff`, `/switch`) command enabling 1-click mid-session
       handover across all 44 CLIs (plus `AgentSessionContinuationDialog` multi-account selection).

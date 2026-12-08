@@ -31790,7 +31790,10 @@
       "close": "Close",
       "durationMs": "{{ms}} ms",
       "activeCliLogin": "Active CLI account",
-      "savedAccount": "Saved account"
+      "savedAccount": "Saved account",
+      "activeInCliBadge": "Active in CLI",
+      "savedAccountsCount": "Saved accounts ({{count}})",
+      "noActiveCliAccount": "No active login in {{provider}} CLI"
     },
     "slashMenu": {
       "ariaLabel": "CLI slash commands and skills",

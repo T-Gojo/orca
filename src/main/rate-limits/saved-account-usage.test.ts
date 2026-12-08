@@ -116,4 +116,32 @@ describe('SavedAccountUsageTracker', () => {
 
     expect(tracker.list(ideReading)?.[0].rateLimits).toBeNull()
   })
+
+  it('attributes the live reading to an unsaved active CLI login while keeping saved accounts inactive', async () => {
+    const tracker = new SavedAccountUsageTracker('kiro', () => join(dir, 'usage-cache.json'))
+    const kiroAccounts = async (): Promise<SavedAccountsSnapshot> => ({
+      activeAccountId: null,
+      currentLogin: { email: 'rahul.desai@9cards.in', authProvenance: 'user-rahul' },
+      accounts: [
+        { id: 'old-1', email: 'munna_sahoo@jumpbump.in', authProvenance: 'user-munna' },
+        { id: 'old-2', email: 'rashi.khana@jumpbump.in', authProvenance: 'user-rashi' }
+      ]
+    })
+    const cliReading: ProviderRateLimits = {
+      ...reading(14),
+      provider: 'kiro',
+      usageMetadata: { credentialSource: 'cli', authProvenance: 'user-rahul' }
+    }
+
+    const tracked = await tracker.track(kiroAccounts, async () => cliReading)
+
+    expect(tracked.usageMetadata?.account).toEqual({
+      id: null,
+      email: 'rahul.desai@9cards.in'
+    })
+    expect(tracker.list(tracked)?.map((entry) => [entry.email, entry.active])).toEqual([
+      ['munna_sahoo@jumpbump.in', false],
+      ['rashi.khana@jumpbump.in', false]
+    ])
+  })
 })

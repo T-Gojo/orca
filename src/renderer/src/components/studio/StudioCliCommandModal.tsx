@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Check,
   ChevronDown,
@@ -13,13 +13,13 @@ import {
 import { normalizeUsagePercentageDisplay } from '../../../../shared/agent-usage/display/usage-percentage-display'
 import type { StudioCliSlashCommandResult } from '../../../../shared/studio/studio-cli-slash-catalog'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
-import { ProviderIdentityCard } from '@/components/status-bar/accounts/ProviderIdentityCard'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
-import { hasPopulatedQuotaWindows, useStudioQuotaRows } from './studio-quota-bars'
+import { StudioProviderQuotaGroup, groupRowsByProvider } from './StudioProviderQuotaGroup'
+import { useStudioQuotaRows } from './studio-quota-bars'
 import {
   closeStudioCliModal,
   useStudioUiSelector,
@@ -27,6 +27,11 @@ import {
 } from './studio-ui-store'
 
 // Fork: renders live visual progress-bar quota cards across all CLIs/accounts and non-interactive CLI slash output.
+
+function openAccountsSettingsView(): void {
+  closeStudioCliModal()
+  useAppStore.getState().setActiveView('settings')
+}
 
 async function runAgyUsageCliCommand(): Promise<StudioCliSlashCommandResult | null> {
   if (!window.api.companionHub?.runCliSlashCommand) {
@@ -101,15 +106,15 @@ function UsageModalBody(props: {
   })
 
   const busy = quota.refreshing || cliLoading
-  const populatedPrimary = quota.primaryRows.filter((r) => hasPopulatedQuotaWindows(r.limits))
-  const visibleRows =
-    populatedPrimary.length > 0
-      ? populatedPrimary
-      : quota.primaryRows.length > 0
-        ? quota.primaryRows
-        : quota.otherRows
-  const extraRows =
-    populatedPrimary.length > 0 || quota.primaryRows.length > 0 ? quota.otherRows : []
+  const hasPrimary = quota.primaryRows.length > 0
+  const visibleGroups = useMemo(
+    () => groupRowsByProvider(hasPrimary ? quota.primaryRows : quota.otherRows),
+    [hasPrimary, quota.otherRows, quota.primaryRows]
+  )
+  const extraGroups = useMemo(
+    () => (hasPrimary ? groupRowsByProvider(quota.otherRows) : []),
+    [hasPrimary, quota.otherRows]
+  )
 
   return (
     <div className="flex flex-col gap-3 p-3.5 text-xs text-foreground">
@@ -131,33 +136,23 @@ function UsageModalBody(props: {
             <RefreshCw className={busy ? 'size-3 animate-spin' : 'size-3'} />
             <span>{t('studio.slashModal.refresh', 'Refresh')}</span>
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => {
-              closeStudioCliModal()
-              useAppStore.getState().setActiveView('settings')
-            }}
-          >
+          <Button type="button" variant="ghost" size="xs" onClick={openAccountsSettingsView}>
             <Settings className="size-3" />
             <span>{t('studio.slashModal.accounts', 'Accounts')}</span>
           </Button>
         </div>
       </div>
 
-      {visibleRows.length > 0 ? (
+      {visibleGroups.length > 0 ? (
         <div className="flex flex-col gap-3" data-studio-quota-bars="true">
-          {visibleRows.map((row) =>
-            row.limits ? (
-              <ProviderIdentityCard
-                key={`${row.provider}:${row.key}`}
-                p={row.limits}
-                accountLabel={row.label}
-                usagePercentageDisplay={display}
-              />
-            ) : null
-          )}
+          {visibleGroups.map((group) => (
+            <StudioProviderQuotaGroup
+              key={group[0].provider}
+              rows={group}
+              display={display}
+              busy={busy}
+            />
+          ))}
         </div>
       ) : busy ? (
         <div className="flex items-center gap-2 rounded-lg border border-studio-card-border bg-studio-card px-3 py-4 text-xs text-muted-foreground">
@@ -173,7 +168,7 @@ function UsageModalBody(props: {
         </div>
       )}
 
-      {extraRows.length > 0 ? (
+      {extraGroups.length > 0 ? (
         <div className="flex flex-col gap-2.5 pt-1">
           <button
             type="button"
@@ -192,16 +187,14 @@ function UsageModalBody(props: {
             </span>
           </button>
           {showAllProviders
-            ? extraRows.map((row) =>
-                row.limits ? (
-                  <ProviderIdentityCard
-                    key={`${row.provider}:${row.key}`}
-                    p={row.limits}
-                    accountLabel={row.label}
-                    usagePercentageDisplay={display}
-                  />
-                ) : null
-              )
+            ? extraGroups.map((group) => (
+                <StudioProviderQuotaGroup
+                  key={group[0].provider}
+                  rows={group}
+                  display={display}
+                  busy={busy}
+                />
+              ))
             : null}
         </div>
       ) : null}

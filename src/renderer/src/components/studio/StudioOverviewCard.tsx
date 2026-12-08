@@ -39,6 +39,11 @@ import { toggleStudioWorkspaceTerminal } from './studio-workspace-terminal'
 
 // Fork: dynamic floating right Overview card (disappears when an item/drawer opens and returns when closed).
 
+function openStudioPluginsView(): void {
+  updateStudioUiState({ newConversationOpen: false })
+  useAppStore.getState().setActiveView('skills')
+}
+
 export function StudioOverviewCard(props: {
   activeAgent: TuiAgent
   hiddenByContext?: boolean
@@ -60,10 +65,11 @@ export function StudioOverviewCard(props: {
   })
 
   const activeAccountLimits = useMemo(() => {
-    const activeRow =
-      quota.primaryRows.find((r) => r.active && hasPopulatedQuotaWindows(r.limits)) ??
-      quota.primaryRows.find((r) => hasPopulatedQuotaWindows(r.limits))
-    return activeRow?.limits ?? null
+    const explicitActive = quota.primaryRows.find((r) => r.active)
+    if (explicitActive) {
+      return hasPopulatedQuotaWindows(explicitActive.limits) ? explicitActive.limits : null
+    }
+    return null
   }, [quota.primaryRows])
 
   const subagentEntries = useMemo(() => {
@@ -198,10 +204,7 @@ export function StudioOverviewCard(props: {
 
         <button
           type="button"
-          onClick={() => {
-            updateStudioUiState({ newConversationOpen: false })
-            useAppStore.getState().setActiveView('skills')
-          }}
+          onClick={openStudioPluginsView}
           className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-foreground/85 transition-colors hover:bg-accent/60 hover:text-foreground"
         >
           <span className="flex items-center gap-2.5">

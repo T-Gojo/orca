@@ -39,23 +39,60 @@ function isConfigured(limits: ProviderRateLimits | null): limits is ProviderRate
   return limits !== null && limits.status !== 'unavailable' && limits.status !== 'idle'
 }
 
+function orderActiveFirst(rows: AccountLimitRow[]): AccountLimitRow[] {
+  const active = rows.filter((row) => row.active)
+  const inactive = rows.filter((row) => !row.active)
+  return [...active, ...inactive]
+}
+
+function liveAccountLabel(
+  live: ProviderRateLimits,
+  labels: { systemDefault: string; savedAccount: string }
+): string {
+  const email = live.usageMetadata?.account?.email?.trim()
+  return email ? email : labels.systemDefault
+}
+
 function savedAccountRows(
   provider: 'antigravity' | 'kiro' | 'mistral' | 'opencode-go',
   saved: SavedAccountUsage[] | undefined,
   live: ProviderRateLimits | null,
-  savedAccountLabel: string
+  labels: { systemDefault: string; savedAccount: string }
 ): AccountLimitRow[] {
+  const hasLiveCliLogin =
+    isConfigured(live) && (live.status === 'ok' || live.usageMetadata?.account !== undefined)
   if (saved && saved.length > 0) {
-    return saved.map((account) => ({
+    const mapped = saved.map((account) => ({
       provider,
       key: account.accountId,
-      label: account.email ?? savedAccountLabel,
+      label: account.email ?? labels.savedAccount,
       active: account.active,
       limits: account.rateLimits
     }))
+    if (!mapped.some((row) => row.active) && hasLiveCliLogin && live) {
+      return [
+        {
+          provider,
+          key: 'active',
+          label: liveAccountLabel(live, labels),
+          active: true,
+          limits: live
+        },
+        ...mapped
+      ]
+    }
+    return orderActiveFirst(mapped)
   }
   return isConfigured(live)
-    ? [{ provider, key: 'active', label: savedAccountLabel, active: true, limits: live }]
+    ? [
+        {
+          provider,
+          key: 'active',
+          label: liveAccountLabel(live, labels),
+          active: true,
+          limits: live
+        }
+      ]
     : []
 }
 
@@ -124,18 +161,13 @@ function collectAccountLimitRows(
       'antigravity',
       rateLimits.antigravityAccounts,
       rateLimits.antigravity,
-      labels.savedAccount
+      labels
     ),
-    ...savedAccountRows('kiro', rateLimits.kiroAccounts, rateLimits.kiro, labels.savedAccount),
+    ...savedAccountRows('kiro', rateLimits.kiroAccounts, rateLimits.kiro, labels),
     // Fork: Mistral Vibe has no live provider meter; its saved accounts carry the readings (FORK.md §7).
-    ...savedAccountRows('mistral', rateLimits.mistralAccounts, null, labels.savedAccount),
+    ...savedAccountRows('mistral', rateLimits.mistralAccounts, null, labels),
     // Fork (FORK.md §11): OpenCode rows come per saved account, with the live meter as fallback.
-    ...savedAccountRows(
-      'opencode-go',
-      rateLimits.openCodeAccounts,
-      rateLimits.opencodeGo,
-      labels.savedAccount
-    )
+    ...savedAccountRows('opencode-go', rateLimits.openCodeAccounts, rateLimits.opencodeGo, labels)
   )
   for (const { provider, read } of SINGLE_ACCOUNT_PROVIDERS) {
     const live = read(rateLimits)

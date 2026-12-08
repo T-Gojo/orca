@@ -8,6 +8,8 @@ import { writeCredentialFileAtomic } from '../credentials/integration-credential
 
 export type SavedAccountsSnapshot = {
   activeAccountId: string | null
+  /** Fork: the CLI's own active login when signed in, even when not saved in the vault yet. */
+  currentLogin?: { email: string | null; authProvenance?: string | null } | null
   /** `authProvenance`: the identity a reading of this account carries, when the provider names one. */
   accounts: { id: string; email: string | null; authProvenance?: string | null }[]
 }
@@ -42,6 +44,61 @@ function readsAnotherAccount(
   return !!expected && !!actual && expected !== actual
 }
 
+function attributeCurrentLogin(
+  reading: ProviderRateLimits,
+  before: SavedAccountsSnapshot | null,
+  after: SavedAccountsSnapshot | null
+): ProviderRateLimits {
+  if (reading.usageMetadata?.account || !after) {
+    return reading
+  }
+  if (before && before.activeAccountId !== after.activeAccountId) {
+    return reading
+  }
+  if (
+    before?.currentLogin?.authProvenance &&
+    after.currentLogin?.authProvenance &&
+    before.currentLogin.authProvenance !== after.currentLogin.authProvenance
+  ) {
+    return reading
+  }
+  if (after.activeAccountId) {
+    if (readsAnotherAccount(reading, after, after.activeAccountId)) {
+      return reading
+    }
+    const saved = after.accounts.find((account) => account.id === after.activeAccountId)
+    const email = after.currentLogin?.email ?? saved?.email ?? null
+    return {
+      ...reading,
+      usageMetadata: {
+        ...reading.usageMetadata,
+        account: { id: after.activeAccountId, email }
+      }
+    }
+  }
+  if (!after.currentLogin) {
+    return reading
+  }
+  const expectedProv = after.currentLogin.authProvenance
+  const actualProv = reading.usageMetadata?.authProvenance
+  if (expectedProv && actualProv && expectedProv !== actualProv) {
+    return reading
+  }
+  if (
+    reading.usageMetadata?.credentialSource === 'ide' &&
+    (!expectedProv || expectedProv !== actualProv)
+  ) {
+    return reading
+  }
+  return {
+    ...reading,
+    usageMetadata: {
+      ...reading.usageMetadata,
+      account: { id: null, email: after.currentLogin.email }
+    }
+  }
+}
+
 /**
  * Agents like agy and kiro-cli hold one login, so only the active account is measured by the
  * provider's own fetch. Each reading is kept under the account that was active for the whole
@@ -73,8 +130,9 @@ export class SavedAccountUsageTracker {
     refresh = false
   ): Promise<ProviderRateLimits> {
     const before = read ? await read().catch(() => null) : null
-    const reading = await fetch()
+    const rawReading = await fetch()
     const after = read ? await read().catch(() => null) : null
+    const reading = attributeCurrentLogin(rawReading, before, after)
     this.accounts = after ?? before ?? this.accounts
     if (this.accounts) {
       // list() shows these cached readings, so they are loaded before any account is listed.
