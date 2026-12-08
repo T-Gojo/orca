@@ -778,7 +778,8 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
   - **Mac (`https://me-mcp-mac.tp9.top`):** `node fork/scripts/mcp-gateway.mjs tunnel` provisions Access app
     `"MCP gateway (Mac)"`, tunnel `mcp-mac`, and `me-mcp-mac.tp9.top` for Mac/SSD-backed cloud GPU & Flow servers
     (`PUBLIC`). Nothing that runs arbitrary code on the Mac/PC or mutates social accounts is public.
-- **Runbook, security notes, client setup and verification log:** `rapidOrangeCom/tp9/MCP-GATEWAY.md`.
+- **Runbook, security notes, client setup and verification log:** `fork/MCP-GATEWAY.md` (in this repo) and
+  `rapidOrangeCom/tp9/MCP-GATEWAY.md`.
 
 ### 21. Windows PC (DESKTOP-26MMIGB) runbook: build, launch, gateway, verification
 
