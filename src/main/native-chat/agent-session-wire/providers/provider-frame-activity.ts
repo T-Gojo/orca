@@ -111,20 +111,71 @@ export function codexProviderFrameActivity(
   return itemType ? (CODEX_ITEM_ACTIVITY[itemType] ?? null) : null
 }
 
-/** Claude status tokens add no useful narration; task prose belongs to spawned work. Only compaction explains a wait. */
+/** Fork: surface live thinking headlines, active tools, and post-tool analysis for Claude stream-json turns. */
 export function claudeProviderFrameActivity(kind: string, payload: unknown): ActivityText {
   const source = record(payload)
+  if (stringField(source, 'parent_tool_use_id')) {
+    return undefined
+  }
   if (kind === 'message:system:status') {
     return stringField(source, 'status') === 'compacting' ? PROVIDER_COMPACTING_ACTIVITY : null
   }
+  if (kind === 'message:system:task_started' || kind === 'message:system:task_progress') {
+    const desc = stringField(source, 'description') ?? stringField(source, 'summary')
+    return desc ? providerActivityText(`Coordinating: ${desc}`) : 'Coordinating with subagent'
+  }
   if (
-    kind === 'message:system:task_started' ||
-    kind === 'message:system:task_progress' ||
     kind === 'message:system:task_updated' ||
-    kind === 'message:system:control_request_progress' ||
-    kind === 'message:tool_progress'
+    kind === 'message:system:control_request_progress'
   ) {
-    return null
+    return undefined
+  }
+  if (kind === 'message:tool_progress') {
+    const toolName = stringField(source, 'tool_name')
+    return toolName ? providerActivityText(`Running ${toolName}`) : undefined
+  }
+  if (kind === 'message:stream_event:content_block_start') {
+    const block = record(record(source?.event)?.content_block)
+    const blockType = stringField(block, 'type')
+    if (blockType === 'thinking') {
+      return 'Thinking through the request'
+    }
+    if (blockType === 'tool_use') {
+      const name = stringField(block, 'name')
+      return name ? providerActivityText(`Running ${name}`) : 'Using a tool'
+    }
+    if (blockType === 'text') {
+      return 'Drafting a response'
+    }
+  }
+  if (kind === 'message:assistant') {
+    const content = record(source?.message)?.content
+    if (Array.isArray(content) && content.length > 0) {
+      const last = record(content.at(-1))
+      const blockType = stringField(last, 'type')
+      if (blockType === 'thinking') {
+        const headline = reasoningHeadline(stringField(last, 'thinking'))
+        return headline
+          ? (providerActivityText(headline) ?? 'Thinking through the request')
+          : 'Thinking through the request'
+      }
+      if (blockType === 'tool_use') {
+        const name = stringField(last, 'name')
+        return name ? providerActivityText(`Running ${name}`) : 'Using a tool'
+      }
+      if (blockType === 'text') {
+        return 'Drafting a response'
+      }
+    }
+  }
+  if (kind === 'message:user') {
+    const content = record(source?.message)?.content
+    if (
+      Array.isArray(content) &&
+      content.some((b) => stringField(record(b), 'type') === 'tool_result')
+    ) {
+      return 'Reviewing tool results'
+    }
   }
   return undefined
 }

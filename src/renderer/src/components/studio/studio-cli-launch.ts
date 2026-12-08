@@ -145,6 +145,7 @@ export function resolveDefaultStudioWorktreeId(): string | null {
 export function launchStudioCliConversation(args: {
   agent: TuiAgent
   prompt?: string
+  promptDelivery?: 'auto-submit' | 'draft'
   worktreeId?: string | null
   permission: StudioPermissionLevel
   model?: string | null
@@ -217,7 +218,9 @@ export function launchStudioCliConversation(args: {
         : {}),
     ...(cliArgs ? { agentArgs: cliArgs } : {}),
     ...(args.launchAccountId ? { launchAccountId: args.launchAccountId } : {}),
-    ...(fullPrompt ? { prompt: fullPrompt, promptDelivery: 'auto-submit' as const } : {}),
+    ...(fullPrompt
+      ? { prompt: fullPrompt, promptDelivery: args.promptDelivery ?? ('auto-submit' as const) }
+      : {}),
     activate: true
   })
 

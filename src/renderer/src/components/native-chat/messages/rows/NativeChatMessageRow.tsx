@@ -91,6 +91,9 @@ export type MessageRowProps = {
   runtimeContext?: RuntimeFileOperationArgs | null
   /** On a user row: discards it and everything after it. */
   rewind?: NativeChatRewindSurface
+  /** Fork: turn opener itemId + rewind surface so assistant response bars also expose Rewind. */
+  turnRewindItemId?: string
+  turnRewind?: NativeChatRewindSurface
   /** On a finished response of the chat's own agent: forks the chat through its turn. */
   fork?: NativeChatForkRowAction
   /** All messages in this work run, message first; preserve row identity when a message becomes a run. */

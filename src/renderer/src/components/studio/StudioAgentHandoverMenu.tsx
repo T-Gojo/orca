@@ -27,6 +27,21 @@ import { useStudioUiSelector } from './studio-ui-store'
 
 // Fork: interactive header CLI badge enabling 1-click mid-session handover across all 44 official CLIs.
 
+async function executeAgentHandoverSelection(args: {
+  agent: TuiAgent
+  mode: AgentSessionContinuationContextMode
+  setSwitchingTo: (next: TuiAgent | null) => void
+  setOpen: (next: boolean) => void
+}): Promise<void> {
+  args.setSwitchingTo(args.agent)
+  try {
+    await handoverActiveStudioSessionToAgent(args.agent, args.mode)
+    args.setOpen(false)
+  } finally {
+    args.setSwitchingTo(null)
+  }
+}
+
 export function StudioAgentHandoverMenu(props: {
   currentAgent: TuiAgent
   worktreeId: string | null
@@ -72,13 +87,12 @@ export function StudioAgentHandoverMenu(props: {
     if (switchingTo) {
       return
     }
-    setSwitchingTo(agent)
-    try {
-      await handoverActiveStudioSessionToAgent(agent, mode)
-      setOpen(false)
-    } finally {
-      setSwitchingTo(null)
-    }
+    await executeAgentHandoverSelection({
+      agent,
+      mode,
+      setSwitchingTo,
+      setOpen
+    })
   }
 
   return (

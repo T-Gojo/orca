@@ -20,6 +20,7 @@ import {
 import { NativeChatAgentControls } from '../actions/NativeChatAgentControls'
 import { NativeChatImageAttachments } from '../../media/images/NativeChatImageAttachments'
 import { NativeChatForkAction } from '../actions/NativeChatForkAction'
+import { NativeChatRewindAction } from '../actions/NativeChatRewindAction'
 import type { useNativeChatWorkRun } from '../../tools/runs/use-native-chat-work-run'
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatGalleryMessageContext } from '../../media/images/gallery/native-chat-image-gallery-context'
@@ -60,7 +61,9 @@ export function NativeChatAssistantMessageRow({
     latestResponse = true,
     actionsHang = false,
     runtimeContext,
-    fork
+    fork,
+    turnRewindItemId,
+    turnRewind
   } = props
   const { prose, hasImages } = content
   const toolRun = toolRunProps(props, content, run)
@@ -134,6 +137,11 @@ export function NativeChatAssistantMessageRow({
           markdown={words}
           timestamp={message.timestamp}
           onScrollToTop={scrollToTop}
+          rewind={
+            turnRewind && turnRewindItemId ? (
+              <NativeChatRewindAction itemId={turnRewindItemId} rewind={turnRewind} />
+            ) : null
+          }
           action={fork ? <NativeChatForkAction itemId={message.id} fork={fork} /> : null}
           className={cn(
             'w-fit select-none',

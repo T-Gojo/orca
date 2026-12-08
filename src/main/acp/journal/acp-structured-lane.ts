@@ -23,6 +23,7 @@ import {
 } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import type { AcpTextDrop } from '../timeline/acp-turn-messages'
 import { AcpAgentTurnQuiet } from './acp-agent-turn-quiet'
+import { AcpLiveTurnActivity } from './acp-live-turn-activity'
 
 const BACKPRESSURE_RETRY_MS = 250
 
@@ -57,6 +58,7 @@ export class AcpStructuredLane {
   private readonly requestIdentity: ReturnType<typeof createLegacyProviderTimelineIdentityScheme>
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   readonly agentTurn = new AcpAgentTurnQuiet(this, () => this.deps.now?.() ?? Date.now())
+  private readonly liveActivity = new AcpLiveTurnActivity()
   private failed = false
   private ended = false
   private disposed = false
@@ -119,7 +121,7 @@ export class AcpStructuredLane {
     if (this.failed || this.disposed) {
       return
     }
-    this.backlog.push(...events)
+    this.backlog.push(...this.liveActivity.augment(events))
     const evidence = this.translator.subagents.drainEvidence()
     if (evidence.length > 0) {
       this.backlog.push({ type: 'subagent.work', evidence })

@@ -9,6 +9,7 @@ import {
   NativeChatSideChatForkPointContext
 } from '@/components/native-chat/messages/actions/native-chat-fork-context'
 import { NativeChatRewindContext } from '@/components/native-chat/messages/actions/native-chat-rewind-context'
+import { useUniversalCliRewindFallback } from '@/components/native-chat/messages/actions/use-universal-cli-rewind-fallback'
 import { useNativeChatTabOwnerWorktreeId } from '@/components/native-chat/pane/ownership/use-native-chat-tab-owner'
 import type { NativeChatStructuredViewProps } from '@/components/native-chat/native-chat-view-types'
 import type { NativeChatRewindSurface } from '@/components/native-chat/messages/actions/use-native-chat-rewind-host'
@@ -27,7 +28,7 @@ export function NativeChatRowActionsProvider({
   forks,
   children
 }: {
-  pane: Pick<NativeChatStructuredViewProps, 'tabId' | 'agent' | 'target'>
+  pane: Pick<NativeChatStructuredViewProps, 'tabId' | 'sessionId' | 'agent' | 'target'>
   chat: {
     rewind: { surface: NativeChatRewindSurface | undefined }
     waitingAgentMail: NativeChatWaitingAgentMail
@@ -38,7 +39,16 @@ export function NativeChatRowActionsProvider({
   children: React.ReactNode
 }): React.JSX.Element {
   const worktreeId = useNativeChatTabOwnerWorktreeId(pane.tabId)
-  const { agent, target } = pane
+  const { agent, target, sessionId, tabId } = pane
+  const fallbackRewind = useUniversalCliRewindFallback({
+    enabled: chat.rewind.surface === undefined,
+    sessionId,
+    tabId,
+    worktreeId,
+    agent,
+    target
+  })
+  const effectiveRewind = chat.rewind.surface ?? fallbackRewind
   // An unreachable host cannot open the source, so its divider shows plain words until it returns.
   const sourceOpenable = useAppStoreWithHostStatuses(
     (state, statuses) =>
@@ -61,7 +71,7 @@ export function NativeChatRowActionsProvider({
     [agent, target, worktreeId, sourceOpenable]
   )
   return (
-    <NativeChatRewindContext.Provider value={chat.rewind.surface}>
+    <NativeChatRewindContext.Provider value={effectiveRewind}>
       <NativeChatForkContext.Provider value={forks.fork}>
         <NativeChatSideChatForkPointContext.Provider value={forks.sideChat?.reportForkPoint}>
           <NativeChatForkedFromContext.Provider value={openSource}>

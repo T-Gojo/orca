@@ -1,6 +1,7 @@
 mod cow_clone;
 mod git_probe;
 mod hook_client;
+mod mcp_lazy;
 mod process_metrics;
 mod usage_scanner;
 
@@ -53,6 +54,17 @@ fn main() {
             hook_client::run_hook_query(kind, agent, session)
         }
         "scan-fork-usage" => usage_scanner::run_scan_fork_usage(),
+        "mcp-lazy-stdio" => {
+            if args.len() < 4 {
+                2
+            } else {
+                let key = &args[1];
+                let idle_secs = args[2].parse::<u64>().unwrap_or(900);
+                let target_cmd = &args[3];
+                let target_args = &args[4..];
+                mcp_lazy::run_mcp_lazy_stdio(key, idle_secs, target_cmd, target_args)
+            }
+        }
         _ => 2,
     };
     std::process::exit(code);

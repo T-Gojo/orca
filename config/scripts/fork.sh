@@ -491,6 +491,7 @@ mobile_build() {
     gradle_args+=("-PreactNativeArchitectures=$archs")
   fi
   (cd mobile/android && ./gradlew "${gradle_args[@]}")
+  (cd mobile/android && ./gradlew --stop >/dev/null 2>&1 || true)
   if [[ ! -f "$ANDROID_RELEASE_APK" ]]; then
     echo "Expected release APK not found at $ANDROID_RELEASE_APK" >&2
     exit 1

@@ -29,6 +29,10 @@ import { closeStudioWorkspaceTerminal } from './studio-workspace-terminal'
 
 // Fork: Antigravity-styled 3-column Studio shell hosting all 44 official Orca CLIs.
 
+const RemoveFolderDialog = React.lazy(
+  () => import('../sidebar/workspace-actions/deletion/RemoveFolderDialog')
+)
+
 const EMPTY_UNIFIED_TABS: readonly Tab[] = []
 const EMPTY_TERMINAL_TABS: readonly TerminalTab[] = []
 
@@ -44,6 +48,7 @@ export function StudioWorkspaceShell(props: {
   const draftAgent = useStudioUiSelector((s) => s.draftAgent)
 
   const activeView = useAppStore((s) => s.activeView)
+  const activeModal = useAppStore((s) => s.activeModal)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   const repos = useAppStore((s) => s.repos)
 
@@ -321,6 +326,11 @@ export function StudioWorkspaceShell(props: {
           <StudioContextualDrawer />
         </div>
       </div>
+      {activeModal === 'confirm-remove-folder' ? (
+        <React.Suspense fallback={null}>
+          <RemoveFolderDialog />
+        </React.Suspense>
+      ) : null}
     </div>
   )
 }

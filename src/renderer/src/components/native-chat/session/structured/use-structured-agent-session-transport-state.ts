@@ -49,8 +49,14 @@ export function useStructuredAgentSessionTransportState(
     isWorking
   )
   const turnActivity = useMemo(
-    () => selectStructuredAgentTurnActivity(journalItems, turnId, enabled ? state.activity : null),
-    [enabled, journalItems, state.activity, turnId]
+    () =>
+      selectStructuredAgentTurnActivity(
+        journalItems,
+        turnId,
+        enabled ? state.activity : null,
+        enabled && isWorking && !queueSendsNext
+      ),
+    [enabled, isWorking, journalItems, queueSendsNext, state.activity, turnId]
   )
   const turnTiming = useStructuredAgentTurnTiming(
     {

@@ -215,6 +215,122 @@ function discoverRikugan(homeDir) {
   }
 }
 
+const LAZY_STDIO_SERVERS = ['rea', 'threejs-devtools']
+const RETIRED_DESKTOP_SERVERS = ['playwright', 'browser-use', 'elevenlabs-dusk']
+
+function resolveRustEngineBin(homeDir) {
+  const ext = process.platform === 'win32' ? '.exe' : ''
+  const candidate = path.join(homeDir, '.orca', 'bin', `orca-rust-engine${ext}`)
+  return isExecutable(candidate) ? candidate : null
+}
+
+function applyLazyStdioWrappers(filePath, rootKey, homeDir, dryRun) {
+  if (!fs.existsSync(filePath)) {
+    return []
+  }
+  const rustBin = resolveRustEngineBin(homeDir)
+  const enableLazy = process.env.ORCA_MCP_GATEWAY !== '0' && Boolean(rustBin)
+  const data = readJsonOrEmpty(filePath)
+  const section =
+    data[rootKey] && typeof data[rootKey] === 'object' && !Array.isArray(data[rootKey])
+      ? { ...data[rootKey] }
+      : null
+  if (!section) {
+    return []
+  }
+  const touched = []
+  for (const name of LAZY_STDIO_SERVERS) {
+    const entry = section[name]
+    if (!entry || typeof entry !== 'object' || typeof entry.command !== 'string') {
+      continue
+    }
+    const alreadyWrapped =
+      entry.command.includes('orca-rust-engine') &&
+      Array.isArray(entry.args) &&
+      entry.args[0] === 'mcp-lazy-stdio' &&
+      entry.args.length >= 4
+    if (enableLazy && !alreadyWrapped) {
+      section[name] = {
+        ...entry,
+        command: rustBin,
+        args: ['mcp-lazy-stdio', name, '900', entry.command, ...(entry.args ?? [])]
+      }
+      touched.push(`${name} (lazy-rust)`)
+    } else if (!enableLazy && alreadyWrapped) {
+      section[name] = {
+        ...entry,
+        command: entry.args[3],
+        args: entry.args.slice(4)
+      }
+      touched.push(`${name} (unwrapped)`)
+    }
+  }
+  if (touched.length > 0 && !dryRun) {
+    data[rootKey] = section
+    fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
+  }
+  return touched
+}
+
+function syncClaudeDesktopConfig(homeDir, servers, dryRun) {
+  if (process.platform !== 'darwin') {
+    return null
+  }
+  const desktopFile = path.join(
+    homeDir,
+    'Library',
+    'Application Support',
+    'Claude',
+    'claude_desktop_config.json'
+  )
+  if (!fs.existsSync(desktopFile)) {
+    return null
+  }
+  const backupFile = path.join(homeDir, '.config', 'orca-mcp-gateway', 'backup-claude-desktop.json')
+  if (!dryRun && !fs.existsSync(backupFile)) {
+    fs.mkdirSync(path.dirname(backupFile), { recursive: true })
+    fs.copyFileSync(desktopFile, backupFile)
+    fs.chmodSync(backupFile, 0o600)
+  }
+  const proxyBin =
+    [path.join(homeDir, '.local', 'bin', 'mcp-proxy'), findOnPath('mcp-proxy')].find(
+      (c) => c && isExecutable(c)
+    ) ?? null
+  const data = readJsonOrEmpty(desktopFile)
+  const section =
+    data.mcpServers && typeof data.mcpServers === 'object' && !Array.isArray(data.mcpServers)
+      ? { ...data.mcpServers }
+      : {}
+  const touched = []
+  for (const retired of RETIRED_DESKTOP_SERVERS) {
+    if (section[retired] && process.env.ORCA_MCP_BROWSER_USE !== '1') {
+      delete section[retired]
+      touched.push(`${retired} (retired)`)
+    }
+  }
+  if (proxyBin) {
+    for (const srv of servers) {
+      if (srv.kind === 'http' && srv.force && section[srv.name]) {
+        section[srv.name] = {
+          command: proxyBin,
+          args: ['--transport', 'streamablehttp', srv.url]
+        }
+        touched.push(`${srv.name} (gateway)`)
+      }
+    }
+  }
+  if (touched.length > 0 && !dryRun) {
+    data.mcpServers = section
+    fs.writeFileSync(desktopFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
+  }
+  const lazyTouched = applyLazyStdioWrappers(desktopFile, 'mcpServers', homeDir, dryRun)
+  return {
+    label: 'Claude Desktop (Claude.app)',
+    target: desktopFile,
+    names: [...touched, ...lazyTouched]
+  }
+}
+
 function collectExternalServers(homeDir, dryRun) {
   const browserUse = discoverBrowserUse(homeDir)
   const computerUse = discoverComputerUse(homeDir)
@@ -393,6 +509,15 @@ function main() {
       dryRun
     })
   })
+
+  for (const jsonTarget of [claudeMain, kiroFile, agyMcpFile, geminiSettingsFile]) {
+    applyLazyStdioWrappers(jsonTarget, 'mcpServers', homeDir, dryRun)
+  }
+
+  const desktopRes = syncClaudeDesktopConfig(homeDir, servers, dryRun)
+  if (desktopRes && desktopRes.names.length > 0) {
+    results.push(desktopRes)
+  }
 
   const prefix = dryRun ? '[dry-run] ' : ''
   console.log(`${prefix}Configured external browser/computer-use MCP servers:`)

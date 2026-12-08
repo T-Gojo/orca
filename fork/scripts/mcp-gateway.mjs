@@ -25,6 +25,11 @@ const TUNNEL_TOKEN_FILE = path.join(RO_DIR, 'mcp-mac-tunnel-token')
 const TUNNEL_RUNNER = path.join(RO_DIR, 'run-mcp-mac-tunnel.sh')
 const ACCESS_APP_NAME = 'MCP gateway (Mac)'
 const OWNER_POLICY_NAME = 'YouTube Hub owner'
+const ORACLE_PUBLIC_HOST = 'me-mcp.tp9.top'
+const ORACLE_TUNNEL_NAME = 'mcp-oracle'
+const ORACLE_TUNNEL_TOKEN_FILE = path.join(RO_DIR, 'mcp-oracle-tunnel-token')
+const ORACLE_ACCESS_APP_NAME = 'MCP gateway (Oracle)'
+const ORACLE_PUBLIC = ['context7', 'shadcn', 'onejourney']
 
 // Stateless enough to share one process across sessions; per-session servers stay out.
 const SHARED = [
@@ -32,6 +37,11 @@ const SHARED = [
   'gflow',
   'mac-agent',
   'shadcn',
+  'a11y',
+  'kiln',
+  'mobilebuildmcp',
+  'onejourney',
+  'open-pencil',
   'flow-music',
   'flow-direct',
   'gflow-dusk',
@@ -190,21 +200,44 @@ ${envXml}  <key>RunAtLoad</key>
 `
 }
 
+function unwrapLazyStdioDef(src) {
+  if (
+    src &&
+    typeof src.command === 'string' &&
+    src.command.includes('orca-rust-engine') &&
+    Array.isArray(src.args) &&
+    src.args[0] === 'mcp-lazy-stdio' &&
+    src.args.length >= 4
+  ) {
+    return {
+      command: src.args[3],
+      args: src.args.slice(4),
+      ...(src.env ? { env: src.env } : {})
+    }
+  }
+  return {
+    command: src.command,
+    args: src.args ?? [],
+    ...(src.env ? { env: src.env } : {})
+  }
+}
+
 /** Source definitions: the gateway's own list wins (once a CLI points at the gateway, its stdio entry is gone). */
 function collectServerDefs() {
-  const existing = readJson(GATEWAY_SERVERS_FILE, { mcpServers: {} }).mcpServers
+  const existing = readJson(GATEWAY_SERVERS_FILE, { mcpServers: {} }).mcpServers ?? {}
   const claude = readJson(path.join(HOME, '.claude.json'), {}).mcpServers ?? {}
+  const agy =
+    readJson(path.join(HOME, '.gemini', 'antigravity', 'mcp_config.json'), {}).mcpServers ?? {}
   const defs = {}
   for (const name of SHARED) {
-    const src = claude[name]
-    if (src && (src.type ?? 'stdio') === 'stdio' && src.command) {
-      defs[name] = {
-        command: src.command,
-        args: src.args ?? [],
-        ...(src.env ? { env: src.env } : {})
-      }
+    const src =
+      [claude[name], agy[name]].find(
+        (entry) => entry && (entry.type ?? 'stdio') === 'stdio' && entry.command
+      ) ?? null
+    if (src) {
+      defs[name] = unwrapLazyStdioDef(src)
     } else if (existing[name]) {
-      defs[name] = existing[name]
+      defs[name] = unwrapLazyStdioDef(existing[name])
     }
   }
   return defs
@@ -238,6 +271,7 @@ function install() {
     plist,
     plistXml(GATEWAY_LABEL, [proxy, ...args], 'mcp-gateway.log', {
       HOME,
+      NODE_OPTIONS: '--max-old-space-size=192',
       PATH: `/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`
     })
   )
@@ -284,19 +318,20 @@ async function cf(method, urlPath, body) {
   return data.result
 }
 
-async function tunnel() {
-  if (IS_WINDOWS) {
-    throw new Error(
-      'The public address runs from the Mac only (rapidOrangeCom/tp9/MCP-GATEWAY.md).'
-    )
-  }
+async function provisionCloudflareMcpTunnel({
+  publicHost,
+  accessAppName,
+  tunnelName,
+  publicServers,
+  tokenFile,
+  dnsComment
+}) {
   const [account] = await cf('GET', '/accounts')
   const acct = `/accounts/${account.id}`
   const [zone] = await cf('GET', '/zones?name=tp9.top')
   const org = await cf('GET', `${acct}/access/organizations`)
   const teamName = org.auth_domain.replace(/\.cloudflareaccess\.com$/, '')
 
-  // 1. Access app with managed OAuth, gated by the owner's reusable policy.
   const policy = (await cf('GET', `${acct}/access/policies`)).find(
     (p) => p.name === OWNER_POLICY_NAME
   )
@@ -304,9 +339,9 @@ async function tunnel() {
     throw new Error(`Reusable Access policy "${OWNER_POLICY_NAME}" not found`)
   }
   const appBody = {
-    name: ACCESS_APP_NAME,
+    name: accessAppName,
     type: 'self_hosted',
-    domain: PUBLIC_HOST,
+    domain: publicHost,
     session_duration: '24h',
     app_launcher_visible: false,
     policies: [{ id: policy.id, precedence: 1 }],
@@ -322,25 +357,24 @@ async function tunnel() {
     }
   }
   const apps = await cf('GET', `${acct}/access/apps`)
-  let app = apps.find((a) => a.name === ACCESS_APP_NAME)
+  let app = apps.find((a) => a.name === accessAppName)
   app = app
     ? await cf('PUT', `${acct}/access/apps/${app.id}`, { ...app, ...appBody })
     : await cf('POST', `${acct}/access/apps`, appBody)
-  console.log(`Access app "${ACCESS_APP_NAME}" ready (managed OAuth on)`)
+  console.log(`Access app "${accessAppName}" ready on ${publicHost} (managed OAuth on)`)
 
-  // 2. Remotely managed tunnel whose ingress only forwards the public servers, with the Access JWT checked.
-  const tunnels = await cf('GET', `${acct}/cfd_tunnel?is_deleted=false&name=${TUNNEL_NAME}`)
+  const tunnels = await cf('GET', `${acct}/cfd_tunnel?is_deleted=false&name=${tunnelName}`)
   let tun = tunnels[0]
   if (!tun) {
-    tun = await cf('POST', `${acct}/cfd_tunnel`, { name: TUNNEL_NAME, config_src: 'cloudflare' })
-    console.log(`Created tunnel ${TUNNEL_NAME} (${tun.id})`)
+    tun = await cf('POST', `${acct}/cfd_tunnel`, { name: tunnelName, config_src: 'cloudflare' })
+    console.log(`Created tunnel ${tunnelName} (${tun.id})`)
   }
-  const pathRe = `^/servers/(${PUBLIC.map((n) => n.replace(/[-]/g, '\\-')).join('|')})/`
+  const pathRe = `^/servers/(${publicServers.map((n) => n.replace(/[-]/g, '\\-')).join('|')})/`
   await cf('PUT', `${acct}/cfd_tunnel/${tun.id}/configurations`, {
     config: {
       ingress: [
         {
-          hostname: PUBLIC_HOST,
+          hostname: publicHost,
           path: pathRe,
           service: `http://127.0.0.1:${PORT}`,
           originRequest: { access: { required: true, teamName, audTag: [app.aud] } }
@@ -350,25 +384,40 @@ async function tunnel() {
     }
   })
   const token = await cf('GET', `${acct}/cfd_tunnel/${tun.id}/token`)
-  writePrivate(TUNNEL_TOKEN_FILE, `${token}\n`)
-  console.log(`Tunnel ingress set: ${PUBLIC.join(', ')}`)
+  writePrivate(tokenFile, `${token}\n`)
+  console.log(`Tunnel ${tunnelName} (${tun.id}) ingress set: ${publicServers.join(', ')}`)
 
-  // 3. DNS.
   const cname = `${tun.id}.cfargotunnel.com`
-  const records = await cf('GET', `/zones/${zone.id}/dns_records?name=${PUBLIC_HOST}`)
+  const records = await cf('GET', `/zones/${zone.id}/dns_records?name=${publicHost}`)
   const record = {
     type: 'CNAME',
-    name: PUBLIC_HOST,
+    name: publicHost,
     content: cname,
     proxied: true,
-    comment: 'me · shared MCP gateway · mac (rapidOrangeCom/tp9/MCP-GATEWAY.md)'
+    comment: dnsComment
   }
   await (records[0]
     ? cf('PUT', `/zones/${zone.id}/dns_records/${records[0].id}`, record)
     : cf('POST', `/zones/${zone.id}/dns_records`, record))
-  console.log(`DNS ${PUBLIC_HOST} → ${cname}`)
+  console.log(`DNS ${publicHost} → ${cname}`)
+  return { tunnelId: tun.id, aud: app.aud }
+}
 
-  // 4. Connector as a LaunchAgent, same shape as run-tp9-tunnel.sh.
+async function tunnel() {
+  if (IS_WINDOWS) {
+    throw new Error(
+      'The public address runs from the Mac only (rapidOrangeCom/tp9/MCP-GATEWAY.md).'
+    )
+  }
+  await provisionCloudflareMcpTunnel({
+    publicHost: PUBLIC_HOST,
+    accessAppName: ACCESS_APP_NAME,
+    tunnelName: TUNNEL_NAME,
+    publicServers: PUBLIC,
+    tokenFile: TUNNEL_TOKEN_FILE,
+    dnsComment: 'me · shared MCP gateway · mac (rapidOrangeCom/tp9/MCP-GATEWAY.md)'
+  })
+
   writePrivate(
     TUNNEL_RUNNER,
     `#!/bin/zsh\nset -euo pipefail\nexport TUNNEL_TOKEN="$(cat "$HOME/.config/rapidorange/mcp-mac-tunnel-token")"\nexec "${which('cloudflared')}" --config /dev/null tunnel --no-autoupdate run\n`,
@@ -378,6 +427,23 @@ async function tunnel() {
   fs.writeFileSync(plist, plistXml(TUNNEL_LABEL, [TUNNEL_RUNNER], 'mcp-gateway-tunnel.log'))
   reloadAgent(TUNNEL_LABEL, plist)
   console.log(`Connector running (${TUNNEL_LABEL})`)
+}
+
+async function oracleTunnel() {
+  if (IS_WINDOWS) {
+    throw new Error('Provision me-mcp.tp9.top from the Mac where cloudflare-api-token lives.')
+  }
+  const res = await provisionCloudflareMcpTunnel({
+    publicHost: ORACLE_PUBLIC_HOST,
+    accessAppName: ORACLE_ACCESS_APP_NAME,
+    tunnelName: ORACLE_TUNNEL_NAME,
+    publicServers: ORACLE_PUBLIC,
+    tokenFile: ORACLE_TUNNEL_TOKEN_FILE,
+    dnsComment: 'me · shared MCP gateway · oracle mumbai (rapidOrangeCom/tp9/MCP-GATEWAY.md)'
+  })
+  console.log(
+    `Oracle connector token written to ${ORACLE_TUNNEL_TOKEN_FILE} (tunnel ${res.tunnelId})`
+  )
 }
 
 function status() {
@@ -399,9 +465,9 @@ function status() {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename
 if (isMain) {
   const cmd = process.argv[2]
-  const run = { install, uninstall, tunnel, status }[cmd]
+  const run = { install, uninstall, tunnel, 'oracle-tunnel': oracleTunnel, status }[cmd]
   if (!run) {
-    console.error('usage: mcp-gateway.mjs {install|uninstall|tunnel|status}')
+    console.error('usage: mcp-gateway.mjs {install|uninstall|tunnel|oracle-tunnel|status}')
     process.exit(2)
   }
   Promise.resolve(run()).catch((error) => {

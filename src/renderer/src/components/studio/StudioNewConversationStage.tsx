@@ -25,13 +25,13 @@ import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import {
   isStructuredChatCli,
   launchStudioCliConversation,
   resolveDefaultStudioWorktreeId
 } from './studio-cli-launch'
 import { StudioModelPicker } from './StudioModelPicker'
+import { StudioProjectPicker } from './StudioProjectPicker'
 import { StudioSlashCommandPopover } from './StudioSlashCommandPopover'
 import { updateStudioUiState, useStudioUiSelector } from './studio-ui-store'
 import { useStudioSlashComposer } from './use-studio-slash-composer'
@@ -267,36 +267,7 @@ export function StudioNewConversationStage(): React.JSX.Element {
 
               <StudioModelPicker agent={draftAgent} worktreeId={targetWorktreeId} />
 
-              {repos.length > 0 ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="ghost-muted" size="xs">
-                      <Folder className="size-3.5" />
-                      <span className="max-w-36 truncate">
-                        {targetRepo?.displayName ?? t('studio.project.select', 'Project')}
-                      </span>
-                      <ChevronDown className="size-3" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuRadioGroup
-                      value={targetRepo?.id ?? ''}
-                      onValueChange={(repoId) => {
-                        const firstWt = selectWorktreesByRepo(useAppStore.getState())[repoId]?.[0]
-                        if (firstWt) {
-                          updateStudioUiState({ draftTargetWorktreeId: firstWt.id })
-                        }
-                      }}
-                    >
-                      {repos.map((repo) => (
-                        <DropdownMenuRadioItem key={repo.id} value={repo.id}>
-                          {repo.displayName}
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
+              <StudioProjectPicker targetWorktreeId={targetWorktreeId} targetRepo={targetRepo} />
             </div>
 
             <div className="flex items-center gap-1.5">

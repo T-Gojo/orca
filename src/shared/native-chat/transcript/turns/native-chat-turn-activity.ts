@@ -82,9 +82,20 @@ function repeatsRecentToolLabel(text: string, labels: ReadonlySet<string>): bool
 export function selectStructuredAgentTurnActivity(
   items: readonly AgentJournalRenderItem[],
   turnId: string | null,
-  providerActivity?: AgentSessionTurnActivity | null
+  providerActivity?: AgentSessionTurnActivity | null,
+  preTurnWorking = false
 ): NativeChatTurnActivity | null {
-  if (!turnId || providerActivity?.turnId !== turnId) {
+  if (!turnId) {
+    if (!preTurnWorking) {
+      return null
+    }
+    const hasPriorTurn = items.some((item) => readAgentJournalTurn(item.body) !== null)
+    return {
+      kind: 'description',
+      text: hasPriorTurn ? 'Waiting for CLI response…' : 'Starting CLI session…'
+    }
+  }
+  if (providerActivity?.turnId !== turnId) {
     return null
   }
   const text = activityLine(providerActivity.text)

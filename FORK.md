@@ -735,38 +735,49 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
   and command-line launches on macOS); a macOS Dock/Finder launch arrives as `activate` and is not handled.
   - **Files:** `src/main/window/activation/background-launch-handover.ts`; **hooks into** `single-instance-lock.ts`.
 
-### 20. Shared MCP gateway (one copy per server) on the Mac and the Windows PC, public subset on tp9
+### 20. Shared MCP gateway (one copy per server) on Mac, Windows PC, and 24/7 Oracle Mumbai (`me-mcp.tp9.top`)
 
 - **Why:** each agent session started its own copy of every stdio MCP server (≈25 processes, 0.8–1.5 GB per
-  Claude Code session). Measured 2026-12-06 on the Mac: 14 shareable servers ran as 155 processes / 5.46 GB; the
-  gateway serves them to every tool with 22 processes / 814 MB. Sessions opened before the switch keep their own
-  copies until restarted.
+  Claude Code session, plus 7 copies of `rea mcp` at ~235 MB each = 1.65 GB). Measured 2026-12-06/08 on the Mac:
+  19 shareable servers now run once inside the local gateway (`NODE_OPTIONS=--max-old-space-size=192`), `Claude.app`
+  Desktop shares the same gateway, heavy per-session servers (`rea`, `threejs-devtools`) sleep at ~5 MB via Rust
+  `orca-rust-engine mcp-lazy-stdio`, and stateless cloud MCPs (`context7`, `shadcn`, `onejourney`) also run 24/7 on
+  Oracle Mumbai (`https://me-mcp.tp9.top`).
 - **Gateway:** `node fork/scripts/mcp-gateway.mjs install` writes `~/.config/orca-mcp-gateway/servers.json` (0600)
-  from the stdio entries in `~/.claude.json` for the `SHARED` names that machine has, and runs `mcp-proxy` (PyPI,
-  `uv tool install mcp-proxy`) on `127.0.0.1:5697`: `/servers/<name>/mcp`, one child per server shared by every
-  client. It writes `~/.config/orca-mcp-gateway/service` once the service runs; the CLI installer switches configs
-  only while that marker exists.
-  - Mac: LaunchAgent `com.thunder.mcp-gateway`, log `~/Library/Logs/mcp-gateway.log`. 14 servers.
+  from the stdio entries in `~/.claude.json` and `~/.gemini/antigravity/mcp_config.json` for the `SHARED` names that
+  machine has, and runs `mcp-proxy` (PyPI, `uv tool install mcp-proxy`) on `127.0.0.1:5697`: `/servers/<name>/mcp`, one
+  child per server shared by every client. It writes `~/.config/orca-mcp-gateway/service` once the service runs; the
+  CLI installer switches configs only while that marker exists.
+  - Mac: LaunchAgent `com.thunder.mcp-gateway` (`NODE_OPTIONS=--max-old-space-size=192`), log
+    `~/Library/Logs/mcp-gateway.log`. 19 servers (`context7`, `shadcn`, `a11y`, `kiln`, `mobilebuildmcp`, `onejourney`,
+    `open-pencil`, `flow-music`, `flow-direct`, `gflow-dusk`, `flowmusic-dusk`, `kaggle-blender`, `colab-gpu`,
+    `jobboardagent`, `linkedin-direct`, `naukri-direct`, `pc-agent`, `blender-mcp`, `orca-hermes`).
   - Windows PC: scheduled task `OrcaMcpGateway` (S4U, not elevated, no window, at logon, restarts on failure), log
-    `%USERPROFILE%\.config\orca-mcp-gateway\gateway.log`. 8 servers (gflow, mac-agent, flow-music, flow-direct,
-    kaggle-blender, colab-gpu, blender-mcp, orca-hermes). Local only; the PC's `mcp-proxy` must be installed as the
-    user (see §21: elevated SSH can't run uv's Python).
-  - Per-session servers stay stdio: background-computer-use, chrome-devtools, rea, serena, threejs-devtools, and on
-    the PC a11y, kiln, node_repl.
-- **CLI configs:** `fork/scripts/install-browser-use-mcp.mjs` (`fork.sh mcp` on the Mac; `node
+    `%USERPROFILE%\.config\orca-mcp-gateway\gateway.log`. 8+ servers (gflow, mac-agent, flow-music, flow-direct,
+    kaggle-blender, colab-gpu, blender-mcp, orca-hermes, plus any shared entries present on the PC).
+  - Per-session servers stay stdio: `background-computer-use`, `chrome-devtools`, `serena`, and lazy-wrapped `rea` &
+    `threejs-devtools` (`orca-rust-engine mcp-lazy-stdio <key> 900 <cmd> <args...>` — answers `initialize` and
+    `tools/list` from disk cache at ~5 MB RSS without spawning Node until `tools/call` arrives, and reaps after 15m idle).
+- **CLI & Desktop configs:** `fork/scripts/install-browser-use-mcp.mjs` (`fork.sh mcp` on the Mac; `node
   fork\scripts\install-browser-use-mcp.mjs --gateway-only` on the PC) rewrites each gateway server to its URL in Claude
-  Code (+ Orca Claude profiles), Codex, Kiro, Antigravity, Gemini, Vibe and OpenCode, only where the tool already lists
-  it, and never creates a config for a tool the machine lacks. Writers live in `fork/scripts/mcp-config-writers.mjs`.
+  Code (+ Orca Claude profiles), Codex, Kiro, Antigravity, Gemini, Vibe and OpenCode, syncs `Claude.app` Desktop
+  (`~/Library/Application Support/Claude/claude_desktop_config.json`, retiring `playwright`/`elevenlabs-dusk` and
+  bridging shared servers via `mcp-proxy --transport streamablehttp`), and wraps `rea` / `threejs-devtools` with
+  `orca-rust-engine mcp-lazy-stdio`. Writers live in `fork/scripts/mcp-config-writers.mjs`.
   Orca's Codex account homes (`codex-accounts/*/home/config.toml`) are copied from `~/.codex/config.toml` by Orca itself
   each time it launches Codex with that account (verified on the Mac 2026-12-06).
-- **Undo:** `ORCA_MCP_GATEWAY=0` with the installer writes the stdio commands back (with their `env`);
+- **Undo:** `ORCA_MCP_GATEWAY=0` with the installer writes the unwrapped stdio commands back (with their `env`);
   `mcp-gateway.mjs uninstall` stops the service and removes the marker. Config backups:
   `~/.config/orca-mcp-gateway/backup-*` on each machine.
-- **Public subset (Mac only):** `mcp-gateway.mjs tunnel` creates the Access app "MCP gateway (Mac)" (managed OAuth,
-  dynamic client registration, owner-only policy), tunnel `mcp-mac` whose ingress forwards only `PUBLIC` servers'
-  paths with the Access JWT required, and `me-mcp-mac.tp9.top`. For ChatGPT, Le Chat, Claude.ai and remote CLIs.
-  Nothing that runs code on the Mac/PC or changes accounts is public (pc-agent, orca-hermes, blender, linkedin/naukri
-  stay local).
+- **Public subsets (`tp9.top`):**
+  - **24/7 Oracle Mumbai (`https://me-mcp.tp9.top`):** `node fork/scripts/mcp-gateway.mjs oracle-tunnel` provisions
+    Access app `"MCP gateway (Oracle)"` (managed OAuth, dynamic client registration, owner-only policy), tunnel
+    `mcp-oracle` (`5cbe3680-60ec-4306-b68d-274d7693e19c`), and DNS `me-mcp.tp9.top` backed by hardened
+    `mcp-gateway.service` (`MemoryMax=512M`) + `cloudflared-mcp-oracle.service` on `raj-a1-main` (`141.148.202.139`),
+    serving `/servers/{context7,shadcn,onejourney}/mcp` 24/7 even when the Mac sleeps.
+  - **Mac (`https://me-mcp-mac.tp9.top`):** `node fork/scripts/mcp-gateway.mjs tunnel` provisions Access app
+    `"MCP gateway (Mac)"`, tunnel `mcp-mac`, and `me-mcp-mac.tp9.top` for Mac/SSD-backed cloud GPU & Flow servers
+    (`PUBLIC`). Nothing that runs arbitrary code on the Mac/PC or mutates social accounts is public.
 - **Runbook, security notes, client setup and verification log:** `rapidOrangeCom/tp9/MCP-GATEWAY.md`.
 
 ### 21. Windows PC (DESKTOP-26MMIGB) runbook: build, launch, gateway, verification
@@ -908,6 +919,12 @@ persistent cache and lifecycle fixes:
       on every agent prompt.
     - `scan-fork-usage`: multi-threaded `std::thread::scope` parallel scanner for uncached Kiro `.json`/`.jsonl` and
       Mistral Vibe `journal/*.jsonl` usage logs.
+    - `mcp-lazy-stdio <key> <idleSecs> <cmd> [args...]` (`src/mcp_lazy.rs`): cross-platform lazy on-demand stdio MCP
+      wrapper that answers `initialize`, `ping`, `tools/list`, `prompts/list`, and `resources/list` directly from raw
+      disk-cached JSON files (`~/.cache/orca-mcp-lazy/<key>/`) at ~5 MB RSS without spawning Node/Python until an
+      actual `tools/call` arrives, and terminates the child after `<idleSecs>` (15 m) of inactivity.
+  - `config/scripts/fork.sh` (`mobile_build`): runs `./gradlew --stop` immediately after `assembleRelease` so Gradle
+    and Kotlin compile daemons never linger at 3–5.5 GB of background JVM RAM on macOS.
   - `config/scripts/native-build/build-orca-rust-engine.mjs`: SHA-256 fingerprinted builder enforcing Windows static
     CRT and Linux `GLIBC_2.31` floor checks.
   - `src/main/rust-engine/rust-engine-binary.ts`: Electron-free async binary locator and runner (`fs/promises` +
@@ -1000,6 +1017,25 @@ standalone Electron window (`Orca Companion`):
       `use-studio-cli-models.ts`, `StudioModelPicker.tsx`: preserves ACP configured default model & effort at rest so
       `NativeChatView` shows specific models immediately before prompt 1, and provides pre-prompt model + effort picking
       across all CLIs (including Mistral Vibe `~/.vibe/config.toml` `active_model` + custom `[[models]]`).
+    - **Searchable Project Picker, Live Turn Progress, Sidebar Menus & Universal CLI Rewind:**
+      - `StudioProjectPicker.tsx`: searchable project & multi-worktree `<Popover>` matching the CLI/Model pickers
+        (keyboard navigation, git branch badge, parent-path hint, recency ordering, and `+ Open project folder…`).
+      - `src/main/acp/journal/acp-live-turn-activity.ts`, `acp-structured-lane.ts`, `provider-frame-activity.ts`,
+        `native-chat-turn-activity.ts`, `use-structured-agent-session-transport-state.ts`: surfaces official protocol
+        turn progress (`Starting CLI session…`, reasoning headlines, tool execution, post-tool `Reviewing tool results`,
+        subagent coordination, and `Step X/Y · …` plan counters) across ACP, Claude, and Codex CLIs without coupling to
+        CLI internals.
+      - `StudioSidebarMenus.tsx`, `StudioProjectConversations.tsx`, `StudioWorkspaceShell.tsx`: fixes stuck `::`
+        `SubagentClusterGlyph` on completed chats so rows show live working spinners (`::` only when subagents are
+        running), amber waiting dots, or relative age; adds `⋯` three-dots buttons and right-click `<ContextMenu>` on
+        both Project folders (`New conversation`, `New worktree / branch…`, `Open terminal`, `Open folder`, `Copy path`,
+        `Remove project…` via `RemoveFolderDialog`) and Session rows (`Rename`, `Hand over to another CLI…`,
+        `Open workspace terminal`, `Open folder`, `Close conversation`) plus double-click inline session rename.
+      - `use-universal-cli-rewind-fallback.ts`, `NativeChatRowActionsProvider.tsx`, `NativeChatTranscriptRow.tsx`,
+        `NativeChatMessageRow.tsx`, `NativeChatAssistantMessageRow.tsx`, `NativeChatAgentControls.tsx`: exposes `↶ Rewind`
+        next to `Copy` on both assistant response bars and user prompt bubbles across all CLIs (native rollback/fork for
+        Codex & Claude, plus context-preserved `promptDelivery: 'draft'` rewind for Antigravity, Gemini, Kiro, Mistral
+        Vibe, Copilot, and OpenCode), and hides `↑ Scroll this message to top` on short/normal replies.
   - `src/shared/ui-chrome/companion-route.ts`, `src/main/window/companion-hub-window.ts`,
     `src/main/ipc/companion-hub/companion-hub-ipc.ts`, `src/preload/api/window-ui/companion-hub-bridge.ts`,
     `src/renderer/src/components/companion-hub/CompanionHubShell.tsx`,

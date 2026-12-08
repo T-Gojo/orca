@@ -114,6 +114,25 @@ export function hasPopulatedQuotaWindows(limits: ProviderRateLimits | null | und
 let cachedRateState: RateLimitState | null = null
 let initialRefreshTriggered = false
 
+async function executeQuotaRefreshNow(
+  setRefreshing: (next: boolean) => void,
+  setRateState: (next: RateLimitState) => void
+): Promise<void> {
+  if (!window.api?.rateLimits) {
+    return
+  }
+  setRefreshing(true)
+  try {
+    const next = await window.api.rateLimits.refresh().catch(() => null)
+    if (next) {
+      cachedRateState = next
+      setRateState(next)
+    }
+  } finally {
+    setRefreshing(false)
+  }
+}
+
 export function useStudioQuotaRows(args: {
   agent: string
   systemDefaultLabel: string
@@ -131,19 +150,7 @@ export function useStudioQuotaRows(args: {
   const [refreshing, setRefreshing] = useState(false)
 
   const refreshNow = useCallback(async () => {
-    if (!window.api?.rateLimits) {
-      return
-    }
-    setRefreshing(true)
-    try {
-      const next = await window.api.rateLimits.refresh().catch(() => null)
-      if (next) {
-        cachedRateState = next
-        setRateState(next)
-      }
-    } finally {
-      setRefreshing(false)
-    }
+    await executeQuotaRefreshNow(setRefreshing, setRateState)
   }, [])
 
   useEffect(() => {

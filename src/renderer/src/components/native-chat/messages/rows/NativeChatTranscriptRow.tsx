@@ -247,6 +247,24 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
               ? rewind
               : undefined
           }
+          turnRewindItemId={
+            rewind &&
+            turnKey &&
+            !slot.inAutomationTurn &&
+            slot.activeTurnIsWorking !== true &&
+            (!rewind.eligibleItemIds || rewind.eligibleItemIds.has(turnKey))
+              ? turnKey
+              : undefined
+          }
+          turnRewind={
+            rewind &&
+            turnKey &&
+            !slot.inAutomationTurn &&
+            slot.activeTurnIsWorking !== true &&
+            (!rewind.eligibleItemIds || rewind.eligibleItemIds.has(turnKey))
+              ? rewind
+              : undefined
+          }
           fork={
             fork &&
             nativeChatSlotOffersFork(slot, { chat: fork, latestTurnKey: context.latestTurnKey })

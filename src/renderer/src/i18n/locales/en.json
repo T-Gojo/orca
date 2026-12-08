@@ -31816,6 +31816,40 @@
       "ariaLabel": "Select model: {{model}}",
       "search": "Filter available models…",
       "effort": "Effort"
+    },
+    "projectPicker": {
+      "ariaLabel": "Select project: {{project}}",
+      "search": "Search projects, branches, or paths…",
+      "empty": "No matching project folders",
+      "addFolder": "Open project folder…"
+    },
+    "projectMenu": {
+      "moreAria": "Options for {{project}}",
+      "newConversation": "New conversation",
+      "newWorktree": "New worktree / branch…",
+      "openTerminal": "Open terminal",
+      "openFolder": "Open folder",
+      "copyPath": "Copy folder path",
+      "removeProject": "Remove project…"
+    },
+    "sessionMenu": {
+      "renameInput": "Conversation title",
+      "moreAria": "Options for {{title}}",
+      "rename": "Rename conversation",
+      "handover": "Hand over to another CLI…",
+      "openTerminal": "Open workspace terminal",
+      "openFolder": "Open folder",
+      "close": "Close conversation"
+    },
+    "sessionStatus": {
+      "workingSubagents": "Working with subagents",
+      "working": "Working",
+      "waiting": "Waiting for input"
+    },
+    "rewind": {
+      "failed": "Could not rewind this CLI session.",
+      "completed": "Rewound to selected turn. Edit your prompt below to resend.",
+      "inProgress": "Rewinding conversation…"
     }
   },
   "companion": {

@@ -46,6 +46,69 @@ function convertStructuredCatalogResult(
   }
 }
 
+async function executeCliModelDiscovery(args: {
+  agent: TuiAgent
+  worktreeId: string | null
+  structured: boolean
+  isCancelled: () => boolean
+  setLoading: (next: boolean) => void
+  setFetched: (next: { agent: TuiAgent; result: StudioCliModelDiscoveryResult }) => void
+}): Promise<void> {
+  await Promise.resolve()
+  if (args.isCancelled()) {
+    return
+  }
+  args.setLoading(true)
+  try {
+    if (window.api?.companionHub?.discoverCliModels) {
+      void window.api.companionHub
+        .discoverCliModels(args.agent)
+        .then((fastRes) => {
+          if (args.isCancelled() || fastRes.models.length === 0) {
+            return
+          }
+          const existing = rendererDiscoveryCache.get(args.agent)
+          if (!existing || existing.models.length < fastRes.models.length) {
+            rendererDiscoveryCache.set(args.agent, fastRes)
+            args.setFetched({ agent: args.agent, result: fastRes })
+          }
+        })
+        .catch(() => {})
+    }
+
+    if (args.structured) {
+      const target = { kind: 'local' as const }
+      const answer = await callStructuredAgentSession<AgentSessionModelCatalogResult>(
+        target,
+        'agentSession.modelCatalog',
+        {
+          agent: args.agent,
+          ...(args.worktreeId ? { worktree: args.worktreeId } : {}),
+          waitForListing: true
+        }
+      ).catch(() => null)
+
+      if (!args.isCancelled() && answer) {
+        recordHostModelCatalogSnapshot(
+          target,
+          args.agent,
+          args.worktreeId ? (toRuntimeWorktreeSelector(args.worktreeId) ?? null) : null,
+          answer
+        )
+        const converted = convertStructuredCatalogResult(args.agent, answer)
+        if (converted) {
+          rendererDiscoveryCache.set(args.agent, converted)
+          args.setFetched({ agent: args.agent, result: converted })
+        }
+      }
+    }
+  } finally {
+    if (!args.isCancelled()) {
+      args.setLoading(false)
+    }
+  }
+}
+
 export function useStudioCliModels(agent: TuiAgent, worktreeId: string | null) {
   const settings = useAppStore((s) => s.settings)
   const draftModel = useStudioUiSelector((s) => s.draftModelByAgent[agent])
@@ -63,64 +126,14 @@ export function useStudioCliModels(agent: TuiAgent, worktreeId: string | null) {
   useEffect(() => {
     let cancelled = false
     const structured = isStructuredChatCli(agent)
-
-    const run = async (): Promise<void> => {
-      await Promise.resolve()
-      if (cancelled) {
-        return
-      }
-      setLoading(true)
-      try {
-        if (window.api?.companionHub?.discoverCliModels) {
-          void window.api.companionHub
-            .discoverCliModels(agent)
-            .then((fastRes) => {
-              if (cancelled || fastRes.models.length === 0) {
-                return
-              }
-              const existing = rendererDiscoveryCache.get(agent)
-              if (!existing || existing.models.length < fastRes.models.length) {
-                rendererDiscoveryCache.set(agent, fastRes)
-                setFetched({ agent, result: fastRes })
-              }
-            })
-            .catch(() => {})
-        }
-
-        if (structured) {
-          const target = { kind: 'local' as const }
-          const answer = await callStructuredAgentSession<AgentSessionModelCatalogResult>(
-            target,
-            'agentSession.modelCatalog',
-            {
-              agent,
-              ...(worktreeId ? { worktree: worktreeId } : {}),
-              waitForListing: true
-            }
-          ).catch(() => null)
-
-          if (!cancelled && answer) {
-            recordHostModelCatalogSnapshot(
-              target,
-              agent,
-              worktreeId ? (toRuntimeWorktreeSelector(worktreeId) ?? null) : null,
-              answer
-            )
-            const converted = convertStructuredCatalogResult(agent, answer)
-            if (converted) {
-              rendererDiscoveryCache.set(agent, converted)
-              setFetched({ agent, result: converted })
-            }
-          }
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false)
-        }
-      }
-    }
-
-    void run()
+    void executeCliModelDiscovery({
+      agent,
+      worktreeId,
+      structured,
+      isCancelled: () => cancelled,
+      setLoading,
+      setFetched
+    })
     return () => {
       cancelled = true
     }
