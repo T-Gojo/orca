@@ -6,7 +6,7 @@ import { callRuntimeRpc } from './rpc/calls/runtime-rpc-call'
 
 // Fork: Mistral Vibe accounts (FORK.md section 10). Pin-mode, so there is no Select action: a
 // picked account is pinned per terminal at launch, never switched globally.
-export type MistralAccountAction = 'List' | 'AddCurrent' | 'Remove'
+export type MistralAccountAction = 'List' | 'AddCurrent' | 'Remove' | 'Select'
 
 export async function callMistralAccounts(
   owner: RuntimeClientTarget,
@@ -23,7 +23,7 @@ export async function callMistralAccounts(
   return callRuntimeRpc(
     owner,
     `accounts.mistral${action}`,
-    action === 'Remove' ? { accountId } : null,
+    action === 'Remove' || action === 'Select' ? { accountId } : null,
     { timeoutMs: 20_000 }
   )
 }

@@ -1018,6 +1018,13 @@ standalone Electron window (`Orca Companion`):
     - `StudioAgentHandoverMenu.tsx`, `studio-session-handover.ts`, `studio-pty-transcript-cache.ts`: interactive header
       CLI badge (`[Agent ▾]`) and `/handover [cli]` (`/handoff`, `/switch`) command enabling 1-click mid-session
       handover across all 44 CLIs (plus `AgentSessionContinuationDialog` multi-account selection).
+    - `StudioAccountPicker.tsx`, `use-studio-cli-accounts.ts`, `NativeChatComposerActions.tsx`, `kiro-accounts.ts`,
+      `mistral-accounts.ts`, `mistral-account-service.ts`, `mistral-credential-source.ts`,
+      `provider-account-services.ts`: pre-session and mid-session Account dropdown (`[Account ▾]`) in
+      `StudioNewConversationStage`, `NativeChatComposerActions`, and `StudioPtyCliConversationView` across all
+      multi-account CLIs except Antigravity (`claude`, `codex` / ChatGPT, `kiro`, `mistral-vibe`, `opencode` /
+      `opencode2`), showing live quota percentages and retiring idle structured session children on account switches so
+      active chats resume seamlessly on the newly selected account.
     - `acp-listing-session-models.ts`, `acp-model-catalog-probe.ts`, `agent-model-catalog-entry.ts`,
       `agent-model-catalog-persistence.ts`, `studio-cli-models.ts`, `studio-cli-models-ipc.ts`,
       `use-studio-cli-models.ts`, `StudioModelPicker.tsx`: preserves ACP configured default model & effort at rest so

@@ -1,6 +1,7 @@
 import { defineMethod } from '../../core'
 import { KiroAccountMutationParams } from '../../../../../shared/rpc-contract/kiro-accounts-params'
 import { getKiroAccountService } from '../../../../kiro/kiro-account-host'
+import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { beforeAccountSwitch } from '../../../../usage/account-switch-usage-hook'
 
 export const KIRO_ACCOUNT_METHODS = [
@@ -26,9 +27,24 @@ export const KIRO_ACCOUNT_METHODS = [
     name: 'accounts.kiroSelect',
     permission: 'accounts-admin',
     params: KiroAccountMutationParams,
-    handler: async ({ accountId }) => {
+    handler: async ({ accountId }, { runtime }) => {
       await beforeAccountSwitch('kiro')
-      return getKiroAccountService().selectAccount(accountId)
+      const state = await getKiroAccountService().selectAccount(accountId)
+      // Fork: retire idle kiro ACP children so active chats pick up the newly switched login on their next turn.
+      const host = getStructuredAgentSessionHost()
+      if (host) {
+        await Promise.all(
+          host
+            .loadedSessionIds()
+            .filter((id) => host.sessionAgent(id) === 'kiro')
+            .map((id) => host.releaseIdleSession(id, true).catch(() => undefined))
+        )
+      }
+      void runtime
+        .getUsageRateLimits()
+        ?.refresh()
+        .catch(() => undefined)
+      return state
     }
   }),
   defineMethod({

@@ -30,6 +30,7 @@ import {
   launchStudioCliConversation,
   resolveDefaultStudioWorktreeId
 } from './studio-cli-launch'
+import { StudioAccountPicker } from './StudioAccountPicker'
 import { StudioModelPicker } from './StudioModelPicker'
 import { StudioProjectPicker } from './StudioProjectPicker'
 import { StudioSlashCommandPopover } from './StudioSlashCommandPopover'
@@ -37,6 +38,14 @@ import { updateStudioUiState, useStudioUiSelector } from './studio-ui-store'
 import { useStudioSlashComposer } from './use-studio-slash-composer'
 
 // Fork: Antigravity-styled New Conversation stage with universal official-CLI & autonomy picker.
+
+function openAddRepoModal(): void {
+  useAppStore.getState().openModal('add-repo')
+}
+
+function openStudioSettingsView(): void {
+  useAppStore.getState().setActiveView('settings')
+}
 
 export function StudioNewConversationStage(): React.JSX.Element {
   const t = useTranslate()
@@ -145,12 +154,7 @@ export function StudioNewConversationStage(): React.JSX.Element {
             )}
           </p>
           {repos.length === 0 ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => useAppStore.getState().openModal('add-repo')}
-            >
+            <Button type="button" variant="secondary" size="sm" onClick={openAddRepoModal}>
               <Folder className="size-4" />
               <span>{t('studio.newConversation.openProject', 'Open a Project Folder')}</span>
             </Button>
@@ -267,6 +271,8 @@ export function StudioNewConversationStage(): React.JSX.Element {
 
               <StudioModelPicker agent={draftAgent} worktreeId={targetWorktreeId} />
 
+              <StudioAccountPicker agent={draftAgent} mode="new-conversation" />
+
               <StudioProjectPicker targetWorktreeId={targetWorktreeId} targetRepo={targetRepo} />
             </div>
 
@@ -306,7 +312,7 @@ export function StudioNewConversationStage(): React.JSX.Element {
                 variant="ghost"
                 size="icon-xs"
                 aria-label={t('studio.composer.voice', 'Voice dictation')}
-                onClick={() => useAppStore.getState().setActiveView('settings')}
+                onClick={openStudioSettingsView}
               >
                 <Mic className="size-3.5 text-muted-foreground" />
               </Button>

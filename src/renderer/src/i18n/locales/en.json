@@ -31823,6 +31823,16 @@
       "search": "Filter available models…",
       "effort": "Effort"
     },
+    "accountPicker": {
+      "ariaLabel": "{{agent}} account: {{account}}",
+      "tooltip": "{{agent}} account: {{account}}",
+      "heading": "{{agent}} Account",
+      "search": "Filter accounts…",
+      "manageAccounts": "Manage accounts…",
+      "currentCliLogin": "Current CLI login",
+      "switchedToast": "{{agent}} switched to {{account}}",
+      "switchFailedToast": "Could not switch {{agent}} account"
+    },
     "projectPicker": {
       "ariaLabel": "Select project: {{project}}",
       "search": "Search projects, branches, or paths…",

@@ -1174,6 +1174,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.mistralAddCurrent': null,
   'accounts.mistralList': null,
   'accounts.mistralRemove': MistralAccountMutationParams,
+  'accounts.mistralSelect': MistralAccountMutationParams,
   'accounts.removeClaude': RemoveAccountParams,
   'accounts.removeCodex': RemoveAccountParams,
   'accounts.removeData': RemoveDataAccountParams,

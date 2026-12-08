@@ -24,6 +24,7 @@ import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { readTerminalContextText } from '@/lib/agent-session/context/terminal-context-text'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import { StudioAccountPicker } from './StudioAccountPicker'
 import { StudioModelPicker } from './StudioModelPicker'
 import { StudioSlashCommandPopover } from './StudioSlashCommandPopover'
 import {
@@ -333,6 +334,7 @@ export function StudioPtyCliConversationView(props: {
               </Button>
 
               <StudioModelPicker agent={props.agent} worktreeId={activeWorktreeId} />
+              <StudioAccountPicker agent={props.agent} mode="active-session" />
             </div>
 
             <div className="flex items-center gap-1.5">

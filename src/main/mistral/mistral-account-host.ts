@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { createEncryptedMistralAccountStore } from './mistral-account-store'
-import { readCurrentMistralApiKey } from './mistral-credential-source'
+import { readCurrentMistralApiKey, writeCurrentMistralApiKey } from './mistral-credential-source'
 import { fetchMistralWhoami } from './mistral-whoami'
 import { MistralAccountService } from './mistral-account-service'
 
@@ -13,7 +13,9 @@ export function getMistralAccountService(): MistralAccountService {
       join(getAppEnvironment().getPath('userData'), 'mistral-accounts', 'vault')
     ),
     readCurrentMistralApiKey,
-    fetchMistralWhoami
+    fetchMistralWhoami,
+    Date.now,
+    writeCurrentMistralApiKey
   )
   return service
 }

@@ -45,7 +45,8 @@ export class MistralAccountService {
     private readonly store: MistralAccountStore,
     private readonly readCurrentKey: () => Promise<CurrentMistralApiKey | null>,
     private readonly lookupWhoami: (apiKey: string) => Promise<MistralWhoami | null>,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    private readonly writeCurrentKey?: (apiKey: string) => Promise<void>
   ) {}
 
   listAccounts(): Promise<MistralAccountState> {
@@ -87,6 +88,48 @@ export class MistralAccountService {
       return this.state({
         vault,
         current: { ...read, fingerprint, identity }
+      })
+    })
+  }
+
+  /** Switches `$VIBE_HOME/.env` to a saved Mistral account, keeping any unsaved current key first. */
+  selectAccount(id: string): Promise<MistralAccountState> {
+    return this.serialize(async () => {
+      if (!this.writeCurrentKey) {
+        throw new Error('Switching Mistral accounts is not configured on this host.')
+      }
+      const { vault, current } = await this.reconcile()
+      const selected = vault.accounts.find((entry) => entry.id === id)
+      if (!selected) {
+        throw new Error('Mistral account was not found.')
+      }
+      if (
+        current &&
+        current.identity?.customer_id &&
+        !vault.accounts.some((entry) => entry.keyFingerprint === current.fingerprint)
+      ) {
+        const timestamp = this.now()
+        vault.accounts.push({
+          id: randomUUID(),
+          customer: customerLabelOf(current.identity.customer_id),
+          planName: current.identity.plan_name ?? null,
+          organizationId: current.identity.customer_id,
+          keyFingerprint: current.fingerprint,
+          apiKey: current.apiKey,
+          createdAt: timestamp,
+          updatedAt: timestamp
+        })
+        await this.store.write(vault)
+      }
+      await this.writeCurrentKey(selected.apiKey)
+      return this.state({
+        vault,
+        current: {
+          apiKey: selected.apiKey,
+          source: 'dotenv',
+          fingerprint: selected.keyFingerprint,
+          identity: identityOfAccount(selected)
+        }
       })
     })
   }

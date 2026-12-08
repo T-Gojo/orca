@@ -99,6 +99,13 @@ export function createProviderAccountServices(
     void syncAccountRuntimeTargets(updates, settings).catch((error) =>
       console.warn('[rate-limits] Failed to apply account runtime target:', error)
     )
+    // Fork: retire idle structured Codex chats immediately on account change so the next turn launches under the new account home.
+    if (
+      'activeCodexManagedAccountId' in updates ||
+      'activeCodexManagedAccountIdsByRuntime' in updates
+    ) {
+      void releaseIdleChatsOnOtherAccount(getStructuredAgentSessionHost(), 'codex', () => true)
+    }
     if ('opencodeSessionCookie' in updates || 'opencodeWorkspaceId' in updates) {
       rateLimits.invalidateOpenCodeGoCredentialState()
       void rateLimits.refresh().catch((error: unknown) => {
