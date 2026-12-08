@@ -16,9 +16,9 @@ Last updated: 2026-12-08 · Canonical cross-repo runbook: `rapidOrangeCom/tp9/MC
 - **Host:** `141.148.202.139` (`scanpass-bridge-a1` / `raj-a1-main`, SSH: `ssh ubuntu@141.148.202.139`)
 - **Install root & config:** `/opt/mcp-gateway/{servers.json,package.json,bin/mcp-proxy,node_modules,python,uv-tools}`
 - **Writable state home:** `/var/lib/mcp-gateway`
-- **Node runtime:** `/opt/jumpbump-node/bin` (`NODE_OPTIONS=--max-old-space-size=192`)
+- **Node runtime:** `/opt/jumpbump-node/bin` (`NODE_OPTIONS=--max-old-space-size=768`)
 - **Systemd services:**
-  - `mcp-gateway.service` — `User=mcpgateway`, `MemoryMax=512M` (measured ~222 MB RSS), `NoNewPrivileges=true`, `ProtectSystem=strict`, `ProtectHome=true`, `PrivateTmp=true`, bound to `127.0.0.1:5697` with `--allowed-host me-mcp.tp9.top`
+  - `mcp-gateway.service` — `User=mcpgateway`, `MemoryMax=3G` (measured ~270 MB RSS), `NoNewPrivileges=true`, `ProtectSystem=strict`, `ProtectHome=true`, `PrivateTmp=true`, bound to `127.0.0.1:5697` with `--allowed-host me-mcp.tp9.top`
   - `cloudflared-mcp-oracle.service` — `User=cloudflared`, token `/etc/cloudflared/mcp-oracle-token`, tunnel `mcp-oracle` (`5cbe3680-60ec-4306-b68d-274d7693e19c`)
 - **Cloudflare DNS & Access:**
   - Proxied `CNAME me-mcp.tp9.top → 5cbe3680-60ec-4306-b68d-274d7693e19c.cfargotunnel.com`

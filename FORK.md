@@ -773,7 +773,7 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
   - **24/7 Oracle Mumbai (`https://me-mcp.tp9.top`):** `node fork/scripts/mcp-gateway.mjs oracle-tunnel` provisions
     Access app `"MCP gateway (Oracle)"` (managed OAuth, dynamic client registration, owner-only policy), tunnel
     `mcp-oracle` (`5cbe3680-60ec-4306-b68d-274d7693e19c`), and DNS `me-mcp.tp9.top` backed by hardened
-    `mcp-gateway.service` (`MemoryMax=512M`) + `cloudflared-mcp-oracle.service` on `raj-a1-main` (`141.148.202.139`),
+    `mcp-gateway.service` (`MemoryMax=3G`) + `cloudflared-mcp-oracle.service` on `raj-a1-main` (`141.148.202.139`),
     serving `/servers/{context7,shadcn,onejourney}/mcp` 24/7 even when the Mac sleeps.
   - **Mac (`https://me-mcp-mac.tp9.top`):** `node fork/scripts/mcp-gateway.mjs tunnel` provisions Access app
     `"MCP gateway (Mac)"`, tunnel `mcp-mac`, and `me-mcp-mac.tp9.top` for Mac/SSD-backed cloud GPU & Flow servers
