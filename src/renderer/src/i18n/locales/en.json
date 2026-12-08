@@ -31736,7 +31736,6 @@
       "newConversation": "New Conversation",
       "automations": "Automations",
       "plugins": "Plugins",
-      "projects": "Projects",
       "addProject": "Add project",
       "filterProjects": "Filter projects",
       "filterPlaceholder": "Filter projects…",
@@ -31747,7 +31746,24 @@
       "openCompanion": "Open Companion Hub (Boards, Hermes & OpenClaw)",
       "companionShort": "Hub",
       "companionTooltip": "Open detached Companion app (Boards, OpenClaw & Hermes, Bots, Vault)",
-      "expand": "Expand sidebar"
+      "expand": "Expand sidebar",
+      "connectedMachines": "Connected Machines",
+      "hostConnected": "Connected",
+      "hostReconnecting": "Connecting",
+      "hostOffline": "Offline",
+      "hostSsh": "SSH"
+    },
+    "mode": {
+      "studio": "Studio",
+      "terminal": "Terminal"
+    },
+    "tabs": {
+      "untitled": "Session",
+      "closeTab": "Close {{title}}",
+      "newTab": "New Session",
+      "dismissNewTab": "Close new session tab",
+      "addSession": "New session tab",
+      "addTerminal": "New terminal tab"
     },
     "bridge": {
       "connectedTitle": "{{agent}} official CLI connected",
@@ -31764,9 +31780,7 @@
       "newConversation": "New Conversation",
       "settings": "Settings",
       "plugins": "Plugins",
-      "automations": "Automations",
-      "switchCli": "New conversation / Switch CLI",
-      "switchCliTooltip": "New conversation with any official CLI"
+      "automations": "Automations"
     },
     "terminalDrawer": {
       "header": "Live Workspace Terminal",

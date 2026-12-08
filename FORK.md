@@ -1049,6 +1049,23 @@ standalone Electron window (`Orca Companion`):
         next to `Copy` on both assistant response bars and user prompt bubbles across all CLIs (native rollback/fork for
         Codex & Claude, plus context-preserved `promptDelivery: 'draft'` rewind for Antigravity, Gemini, Kiro, Mistral
         Vibe, Copilot, and OpenCode), and hides `↑ Scroll this message to top` on short/normal replies.
+    - **Host-Separated Studio Sidebar, Persistent Top Tab Strip, `Studio | Terminal` Switch & Chat-First Mobile Overview:**
+      - `studio-host-groups.ts`, `StudioRemoteHostSection.tsx`, `StudioSidebar.tsx`, `StudioProjectPicker.tsx`,
+        `studio-cli-launch.ts`, `studio-ui-store.ts`: partitions `repos` by `getRepoExecutionHostId(repo)` so the top
+        sidebar section lists only native local projects/conversations (`Local Windows` / `Local Mac` / `Local Linux`),
+        while paired/SSH/WSL machines render below a clear divider in collapsible per-machine sections with live
+        connection dots (`useRuntimeHostStatusSelector`), and `StudioProjectPicker` groups local vs remote projects
+        under explicit machine headings.
+      - `StudioTopTabStrip.tsx`, `StudioWorkspaceShell.tsx`: keeps a persistent top tab strip visible across active
+        sessions and new-session drafts (with per-tab icons, live status indicators, close buttons, `+` new session
+        tab, and `+` raw terminal tab), plus a one-click `Studio` | `Terminal` header switcher to flip seamlessly
+        between the simplified Studio UI and Classic multi-pane Terminal/Workbench view.
+      - `mobile/src/storage/session-view-preferences.ts`, `mobile/src/session/use-mobile-session-view-mode.ts`,
+        `mobile/src/home/tabs/MobileForkStudioProjectsSection.tsx`, `mobile/src/home/tabs/MobileHomeFeedTab.tsx`,
+        `mobile/src/home/MobileHomeActiveAgents.tsx`: sets mobile `DEFAULT_SESSION_VIEW` to `'chat'` (raw terminal
+        stays one tap away) and simplifies the primary Mobile Home screen into a machine-filterable Studio overview of
+        live running tasks (`Tasks Going On` + active background workers) and per-machine `Open Projects` (filtering
+        out mirrored remote repos so Mac and Windows projects never duplicate).
     - **Mistral Vibe Official ACP (`vibe-acp`), Workspace Folder-Trust Sync & Headless Virtual Screen Fallback:**
       - `src/main/mistral/mistral-vibe-acp-launch-spec.ts`, `mistral-vibe-acp-dialect.ts`, `acp-launch-registry.ts`,
         `acp-select-choices.ts`, `acp-instructions.ts`, `agent-session-setup-commands.ts`,

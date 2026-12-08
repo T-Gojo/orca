@@ -1,7 +1,19 @@
 import React, { useMemo } from 'react'
-import { ArrowLeft, FileDiff, PanelLeft, PanelRight, Plus, Sparkles, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  FileDiff,
+  PanelLeft,
+  PanelRight,
+  Sparkles,
+  SquareTerminal,
+  X
+} from 'lucide-react'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { isStructuredTab } from '../../../../shared/agent-session/view/structured-agent-session-tab'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../../shared/execution-host/execution-host'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 import { Button } from '@/components/ui/button'
@@ -10,6 +22,7 @@ import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platfo
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
+import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
 import { useAppStore } from '@/store/index'
 import { StudioAgentHandoverMenu } from './StudioAgentHandoverMenu'
 import { StudioContextualDrawer } from './StudioContextualDrawer'
@@ -17,10 +30,11 @@ import { StudioNewConversationStage } from './StudioNewConversationStage'
 import { StudioOverviewCard } from './StudioOverviewCard'
 import { StudioPtyCliConversationView } from './StudioPtyCliConversationView'
 import { StudioSidebar } from './StudioSidebar'
+import { StudioTopTabStrip } from './StudioTopTabStrip'
+import { resolveStudioHostLabel } from './studio-host-groups'
 import { isNativeChatCanvasCli } from './studio-cli-launch'
 import {
   closeStudioDrawer,
-  openStudioNewConversation,
   toggleStudioDrawer,
   updateStudioUiState,
   useStudioUiSelector
@@ -51,6 +65,8 @@ export function StudioWorkspaceShell(props: {
   const activeModal = useAppStore((s) => s.activeModal)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   const repos = useAppStore((s) => s.repos)
+  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
+  const sshTargetLabels = useAppStore((s) => s.sshTargetLabels)
 
   const unifiedTabs = useAppStore((s) =>
     activeWorktreeId
@@ -89,6 +105,27 @@ export function StudioWorkspaceShell(props: {
     }
     return repos.find((r) => activeWorktreeId.startsWith(`${r.id}::`)) ?? null
   }, [activeWorktreeId, repos])
+
+  const activeRepoHostLabel = useMemo(() => {
+    if (!activeRepo) {
+      return null
+    }
+    const hostId = getRepoExecutionHostId(activeRepo)
+    if (hostId === LOCAL_EXECUTION_HOST_ID) {
+      return null
+    }
+    return resolveStudioHostLabel({
+      hostId,
+      runtimeEnvironments,
+      sshTargetLabels,
+      localLabel: translateLocalExecutionHostLabel(undefined, t)
+    }).label
+  }, [activeRepo, runtimeEnvironments, sshTargetLabels, t])
+
+  const focusedGroupId = useMemo(() => {
+    const groupList = groups ?? []
+    return (groupList.find((g) => g.id === activeGroupId) ?? groupList[0])?.id
+  }, [activeGroupId, groups])
 
   const resolvedCliAgent = useMemo(() => {
     if (!activeTab) {
@@ -154,6 +191,11 @@ export function StudioWorkspaceShell(props: {
             ) : null}
 
             <div className="flex min-w-0 items-center gap-1.5 text-xs">
+              {activeRepoHostLabel ? (
+                <span className="shrink-0 rounded-full border border-studio-card-border bg-studio-card px-2 py-0.5 text-3xs font-medium text-muted-foreground">
+                  {activeRepoHostLabel}
+                </span>
+              ) : null}
               {activeRepo ? (
                 <>
                   <span className="truncate text-muted-foreground">{activeRepo.displayName}</span>
@@ -183,26 +225,30 @@ export function StudioWorkspaceShell(props: {
             </div>
           </div>
 
-          <div className="studio-no-drag flex shrink-0 items-center gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={t('studio.header.switchCli', 'New conversation / Switch CLI')}
-                  onClick={() => {
-                    useAppStore.getState().setActiveView('terminal')
-                    openStudioNewConversation(activeWorktreeId)
-                  }}
-                >
-                  <Plus className="size-4 text-muted-foreground" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {t('studio.header.switchCliTooltip', 'New conversation with any official CLI')}
-              </TooltipContent>
-            </Tooltip>
+          <div className="studio-no-drag flex shrink-0 items-center gap-1.5">
+            <div
+              data-studio-mode-switch="true"
+              className="flex items-center rounded-md border border-studio-card-border bg-studio-sidebar p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed="true"
+                className="studio-no-drag flex items-center gap-1 rounded-sm bg-studio-card px-2 py-0.5 text-2xs font-medium text-foreground shadow-xs"
+              >
+                <Sparkles className="size-3 text-studio-send-accent" />
+                <span>{t('studio.mode.studio', 'Studio')}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed="false"
+                data-studio-switch-terminal="true"
+                onClick={() => updateStudioUiState({ shellMode: 'workbench' })}
+                className="studio-no-drag flex items-center gap-1 rounded-sm px-2 py-0.5 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <SquareTerminal className="size-3" />
+                <span>{t('studio.mode.terminal', 'Terminal')}</span>
+              </button>
+            </div>
 
             <Tooltip>
               <TooltipTrigger asChild>
@@ -261,6 +307,17 @@ export function StudioWorkspaceShell(props: {
             </Tooltip>
           </div>
         </header>
+
+        {!isDedicatedPage && activeWorktreeId ? (
+          <StudioTopTabStrip
+            worktreeId={activeWorktreeId}
+            tabs={unifiedTabs}
+            terminalTabs={terminalTabs}
+            activeTabId={activeTab?.id ?? null}
+            focusedGroupId={focusedGroupId}
+            newConversationOpen={showNewConversationStage}
+          />
+        ) : null}
 
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden">
           <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

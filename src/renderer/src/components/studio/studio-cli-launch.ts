@@ -4,7 +4,10 @@ import { ANTIGRAVITY_LEVEL_SUFFIX } from '../../../../shared/agent-session/optio
 import { getAgentSessionOptionLaunchCatalog } from '../../../../shared/agent-session/options/agent-session-option-catalog'
 import { isNativeChatSupportedAgent } from '../../../../shared/native-chat/native-chat-agent-support'
 import { isStructuredTab } from '../../../../shared/agent-session/view/structured-agent-session-tab'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../../shared/execution-host/execution-host'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import { chatProviderAgents } from '@/runtime/native-chat/agent-catalogs/chat-provider-agents'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
@@ -134,6 +137,16 @@ export function resolveDefaultStudioWorktreeId(): string | null {
     return store.activeWorktreeId
   }
   const worktreesByRepo = selectWorktreesByRepo(store)
+  // Prefer a native local workspace before falling back to a connected remote machine.
+  for (const repo of store.repos) {
+    if (getRepoExecutionHostId(repo) !== LOCAL_EXECUTION_HOST_ID) {
+      continue
+    }
+    const first = worktreesByRepo[repo.id]?.[0]
+    if (first) {
+      return first.id
+    }
+  }
   for (const repo of store.repos) {
     const first = worktreesByRepo[repo.id]?.[0]
     if (first) {

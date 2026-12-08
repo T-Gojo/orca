@@ -6,8 +6,8 @@ import type { HostProfile } from '../host-catalog/host-profile'
 import { areStructurallyEqual } from '../worktree/catalog/structural-equality'
 import { MobileHomeSectionHeading } from './MobileHomeSectionHeading'
 
-// Enough to act on without pushing Desktops off the first screen; the Agents tab has the rest.
-const ACTIVE_ROWS_SHOWN = 3
+// Fork: show up to 8 live tasks right on the simplified Studio Home screen.
+const ACTIVE_ROWS_SHOWN = 8
 
 /** Feed's short list of agents waiting on the user or working, those waiting first; hidden when none are. */
 export const MobileHomeActiveAgents = memo(function MobileHomeActiveAgents(props: {
@@ -26,9 +26,9 @@ export const MobileHomeActiveAgents = memo(function MobileHomeActiveAgents(props
   return (
     <>
       <MobileHomeSectionHeading
-        title={t('home.activeAgents.heading', 'Active')}
+        title={t('home.activeAgents.heading', 'Tasks Going On')}
         count={props.rows.length}
-        aside={t('home.activeAgents.seeAll', 'See all agents')}
+        aside={t('home.activeAgents.seeAll', 'See all')}
         onAsidePress={props.onSeeAll}
         first={props.first}
       />

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,13 +6,13 @@ import {
   Clock,
   ExternalLink,
   FolderPlus,
+  Laptop,
   PanelLeft,
   Plus,
   Search,
   Settings,
   SlidersHorizontal
 } from 'lucide-react'
-import { isFolderRepo } from '../../../../shared/repository/repo-kind'
 import type { CompanionHubSection } from '../../../../shared/ui-chrome/companion-route'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -20,12 +20,15 @@ import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platfo
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
+import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
 import {
   canGoBackWorktreeHistory,
   canGoForwardWorktreeHistory
 } from '@/store/slices/ui/workspace-navigation-history'
 import { useAppStore } from '@/store/index'
 import { StudioProjectSection } from './StudioProjectConversations'
+import { StudioRemoteHostSection } from './StudioRemoteHostSection'
+import { partitionStudioReposByHost } from './studio-host-groups'
 import {
   openStudioNewConversation,
   updateStudioUiState,
@@ -53,18 +56,32 @@ export function StudioSidebar(): React.JSX.Element | null {
   const filterQuery = useStudioUiSelector((s) => s.projectFilterQuery)
 
   const repos = useAppStore((s) => s.repos)
+  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
+  const sshTargetLabels = useAppStore((s) => s.sshTargetLabels)
   const activeView = useAppStore((s) => s.activeView)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   const canNavBack = useAppStore(canGoBackWorktreeHistory)
   const canNavForward = useAppStore(canGoForwardWorktreeHistory)
+
+  const localHostLabel = translateLocalExecutionHostLabel(undefined, t)
+  const hostPartition = useMemo(
+    () =>
+      partitionStudioReposByHost({
+        repos,
+        runtimeEnvironments,
+        sshTargetLabels,
+        localLabel: localHostLabel
+      }),
+    [localHostLabel, repos, runtimeEnvironments, sshTargetLabels]
+  )
 
   if (collapsed) {
     return null
   }
 
   const isMacDesktop = getRendererAppPlatform() === 'darwin' && !isPairedWebClientWindow()
-  const gitProjects = repos.filter((repo) => !isFolderRepo(repo))
-  const folderConversations = repos.filter((repo) => isFolderRepo(repo))
+  const { localGitProjects, localFolderConversations, remoteSections } = hostPartition
+  const activeTerminalWorktreeId = activeView === 'terminal' ? activeWorktreeId : null
 
   return (
     <aside
@@ -189,99 +206,128 @@ export function StudioSidebar(): React.JSX.Element | null {
       </div>
 
       <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2.5 py-2">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between px-2">
-            <span className="text-2xs font-medium text-muted-foreground">
-              {t('studio.sidebar.projects', 'Projects')}
-            </span>
-            <div className="flex items-center gap-0.5">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t('studio.sidebar.addProject', 'Add project')}
-                onClick={() => useAppStore.getState().openModal('add-repo')}
-              >
-                <FolderPlus className="size-3.5 text-muted-foreground" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t('studio.sidebar.filterProjects', 'Filter projects')}
-                onClick={() =>
-                  updateStudioUiState({
-                    projectFilterOpen: !filterOpen,
-                    ...(filterOpen ? { projectFilterQuery: '' } : {})
-                  })
-                }
-              >
-                <SlidersHorizontal className="size-3.5 text-muted-foreground" />
-              </Button>
+        <div data-studio-local-host-section="true" className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between px-2">
+              <span className="flex min-w-0 items-center gap-1.5 text-2xs font-medium text-muted-foreground">
+                <Laptop className="size-3 shrink-0" />
+                <span className="truncate">{localHostLabel}</span>
+              </span>
+              <div className="flex shrink-0 items-center gap-0.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t('studio.sidebar.addProject', 'Add project')}
+                  onClick={() => useAppStore.getState().openModal('add-repo')}
+                >
+                  <FolderPlus className="size-3.5 text-muted-foreground" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t('studio.sidebar.filterProjects', 'Filter projects')}
+                  onClick={() =>
+                    updateStudioUiState({
+                      projectFilterOpen: !filterOpen,
+                      ...(filterOpen ? { projectFilterQuery: '' } : {})
+                    })
+                  }
+                >
+                  <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+                </Button>
+              </div>
             </div>
+
+            {filterOpen ? (
+              <div className="px-1 pb-1">
+                <input
+                  value={filterQuery}
+                  onChange={(e) => updateStudioUiState({ projectFilterQuery: e.target.value })}
+                  placeholder={t('studio.sidebar.filterPlaceholder', 'Filter projects…')}
+                  className="w-full rounded-md border border-border bg-input/40 px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                />
+              </div>
+            ) : null}
+
+            {localGitProjects.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => useAppStore.getState().openModal('add-repo')}
+                className="rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+              >
+                {t('studio.sidebar.openFirstProject', '+ Add a project folder')}
+              </button>
+            ) : (
+              localGitProjects.map((repo) => (
+                <StudioProjectSection
+                  key={repo.id}
+                  repo={repo}
+                  filterQuery={filterQuery}
+                  activeWorktreeId={activeTerminalWorktreeId}
+                  newConversationOpen={newConversationOpen}
+                />
+              ))
+            )}
           </div>
 
-          {filterOpen ? (
-            <div className="px-1 pb-1">
-              <input
-                value={filterQuery}
-                onChange={(e) => updateStudioUiState({ projectFilterQuery: e.target.value })}
-                placeholder={t('studio.sidebar.filterPlaceholder', 'Filter projects…')}
-                className="w-full rounded-md border border-border bg-input/40 px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-              />
+          {localFolderConversations.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between px-2">
+                <span className="text-2xs font-medium text-muted-foreground">
+                  {t('studio.sidebar.conversations', 'Conversations')}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t('studio.sidebar.newStandaloneConversation', 'New conversation')}
+                  onClick={() => {
+                    useAppStore.getState().setActiveView('terminal')
+                    openStudioNewConversation()
+                  }}
+                >
+                  <Plus className="size-3.5 text-muted-foreground" />
+                </Button>
+              </div>
+
+              {localFolderConversations.map((repo) => (
+                <StudioProjectSection
+                  key={repo.id}
+                  repo={repo}
+                  filterQuery={filterQuery}
+                  activeWorktreeId={activeTerminalWorktreeId}
+                  newConversationOpen={newConversationOpen}
+                />
+              ))}
             </div>
           ) : null}
+        </div>
 
-          {gitProjects.length === 0 ? (
-            <button
-              type="button"
-              onClick={() => useAppStore.getState().openModal('add-repo')}
-              className="rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-            >
-              {t('studio.sidebar.openFirstProject', '+ Add a project folder')}
-            </button>
-          ) : (
-            gitProjects.map((repo) => (
-              <StudioProjectSection
-                key={repo.id}
-                repo={repo}
+        {remoteSections.length > 0 ? (
+          <div
+            data-studio-remote-hosts-section="true"
+            className="flex flex-col gap-2 border-t border-studio-sidebar-border pt-3"
+          >
+            <div className="flex items-center justify-between px-2">
+              <span className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
+                {t('studio.sidebar.connectedMachines', 'Connected Machines')}
+              </span>
+              <span className="text-3xs text-muted-foreground">{remoteSections.length}</span>
+            </div>
+
+            {remoteSections.map((group) => (
+              <StudioRemoteHostSection
+                key={group.hostId}
+                group={group}
                 filterQuery={filterQuery}
-                activeWorktreeId={activeView === 'terminal' ? activeWorktreeId : null}
+                activeWorktreeId={activeTerminalWorktreeId}
                 newConversationOpen={newConversationOpen}
               />
-            ))
-          )}
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between px-2">
-            <span className="text-2xs font-medium text-muted-foreground">
-              {t('studio.sidebar.conversations', 'Conversations')}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t('studio.sidebar.newStandaloneConversation', 'New conversation')}
-              onClick={() => {
-                useAppStore.getState().setActiveView('terminal')
-                openStudioNewConversation()
-              }}
-            >
-              <Plus className="size-3.5 text-muted-foreground" />
-            </Button>
+            ))}
           </div>
-
-          {folderConversations.map((repo) => (
-            <StudioProjectSection
-              key={repo.id}
-              repo={repo}
-              filterQuery={filterQuery}
-              activeWorktreeId={activeView === 'terminal' ? activeWorktreeId : null}
-              newConversationOpen={newConversationOpen}
-            />
-          ))}
-        </div>
+        ) : null}
       </div>
 
       <div className="flex shrink-0 items-center justify-between border-t border-studio-sidebar-border px-2.5 py-2">

@@ -2,6 +2,7 @@ import { settleSessionPreferenceRead } from './session-preference-read'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import {
+  DEFAULT_SESSION_VIEW,
   loadDefaultSessionView,
   readSessionViewOverridesPreference,
   updateSessionViewOverride,
@@ -88,7 +89,7 @@ export function useMobileSessionViewMode(args: {
     viewOverridesRuntimeRef.current = next
     return next
   }, [])
-  const [defaultView, setDefaultView] = useState<MobileSessionView>('terminal')
+  const [defaultView, setDefaultView] = useState<MobileSessionView>(DEFAULT_SESSION_VIEW)
   // Read default via ref so stable toggle callbacks cannot capture stale preferences.
   const defaultViewRef = useRef(defaultView)
   defaultViewRef.current = defaultView

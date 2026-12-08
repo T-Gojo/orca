@@ -44,6 +44,7 @@ export type StudioUiState = {
   draftModelByAgent: Readonly<Record<string, string>>
   draftEffortByAgent: Readonly<Record<string, string>>
   collapsedProjectIds: Readonly<Record<string, boolean>>
+  collapsedHostIds: Readonly<Record<string, boolean>>
   projectFilterOpen: boolean
   projectFilterQuery: string
   cliModalRequest: StudioCliModalRequest | null
@@ -65,6 +66,19 @@ function parseStringRecord(raw: unknown): Readonly<Record<string, string>> {
   return out
 }
 
+function parseBooleanRecord(raw: unknown): Readonly<Record<string, boolean>> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {}
+  }
+  const out: Record<string, boolean> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    if (v === true) {
+      out[k] = true
+    }
+  }
+  return out
+}
+
 function loadInitialState(): StudioUiState {
   const fallback: StudioUiState = {
     shellMode: 'studio',
@@ -79,6 +93,7 @@ function loadInitialState(): StudioUiState {
     draftModelByAgent: {},
     draftEffortByAgent: {},
     collapsedProjectIds: {},
+    collapsedHostIds: {},
     projectFilterOpen: false,
     projectFilterQuery: '',
     cliModalRequest: null,
@@ -109,7 +124,8 @@ function loadInitialState(): StudioUiState {
           ? record.draftPermission
           : 'turbo',
       draftModelByAgent: parseStringRecord(record.draftModelByAgent),
-      draftEffortByAgent: parseStringRecord(record.draftEffortByAgent)
+      draftEffortByAgent: parseStringRecord(record.draftEffortByAgent),
+      collapsedHostIds: parseBooleanRecord(record.collapsedHostIds)
     }
   } catch {
     return fallback
@@ -129,7 +145,8 @@ function persist(next: StudioUiState): void {
         draftAgent: next.draftAgent,
         draftPermission: next.draftPermission,
         draftModelByAgent: next.draftModelByAgent,
-        draftEffortByAgent: next.draftEffortByAgent
+        draftEffortByAgent: next.draftEffortByAgent,
+        collapsedHostIds: next.collapsedHostIds
       })
     )
   } catch {
@@ -195,6 +212,15 @@ export function toggleStudioProjectCollapsed(projectId: string): void {
     collapsedProjectIds: {
       ...state.collapsedProjectIds,
       [projectId]: !state.collapsedProjectIds[projectId]
+    }
+  })
+}
+
+export function toggleStudioHostCollapsed(hostId: string): void {
+  updateStudioUiState({
+    collapsedHostIds: {
+      ...state.collapsedHostIds,
+      [hostId]: !state.collapsedHostIds[hostId]
     }
   })
 }

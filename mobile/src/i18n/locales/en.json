@@ -799,10 +799,23 @@
     "tabs": {
       "automations": "Automations",
       "feed": "Feed",
+      "studioHome": "Overview",
       "chooseDesktop": "{{desktop}}, choose another desktop",
       "usage": "Usage",
       "agents": "Agents",
       "bots": "Bots"
+    },
+    "studio": {
+      "allMachines": "All",
+      "projectsOnHost": "Projects · {{host}}",
+      "openProjects": "Open Projects",
+      "browseHost": "All",
+      "noOpenProjects": "No open projects on this machine yet",
+      "connectingHost": "Connecting to load open projects…",
+      "needsYouCount": "{{count}} waiting on you",
+      "workingCount": "{{count}} running",
+      "workspacesCount": "{{count}} open workspaces",
+      "tapToChat": "Tap to open conversation"
     },
     "usage": {
       "refresh": "Refresh usage",
@@ -817,8 +830,8 @@
       "emptyTitle": "No usage yet"
     },
     "activeAgents": {
-      "heading": "Active",
-      "seeAll": "See all agents"
+      "heading": "Tasks Going On",
+      "seeAll": "See all"
     },
     "bots": {
       "noBotsTitle": "No bots yet",

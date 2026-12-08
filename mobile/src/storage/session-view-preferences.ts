@@ -8,8 +8,8 @@ export type MobileSessionView = 'terminal' | 'chat'
 const DEFAULT_SESSION_VIEW_KEY = 'orca:defaultSessionView'
 const NATIVE_CHAT_TABS_PREFIX = 'orca:nativeChatTabs:'
 
-// Default to terminal; native chat is opt-in.
-export const DEFAULT_SESSION_VIEW: MobileSessionView = 'terminal'
+// Fork: default to Studio chat view on mobile; raw terminal stays one tap away in session header/settings.
+export const DEFAULT_SESSION_VIEW: MobileSessionView = 'chat'
 
 let defaultViewWriteBarrier: Promise<void> | null = null
 const overrideUpdateBarriers = new Map<string, Promise<void>>()
