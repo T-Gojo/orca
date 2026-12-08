@@ -52,18 +52,20 @@ export function StudioModelPicker(props: {
           type="button"
           variant="ghost"
           size="xs"
+          className="min-w-14 max-w-40 shrink"
           data-studio-model-picker="true"
+          title={pillLabel}
           aria-label={t('studio.modelPicker.ariaLabel', 'Select model: {{model}}', {
             model: pillLabel
           })}
         >
           {loading && !selectedModel ? (
-            <Loader2 className="size-3 animate-spin text-muted-foreground" />
+            <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" />
           ) : (
-            <Cpu className="size-3.5 text-muted-foreground" />
+            <Cpu className="size-3.5 shrink-0 text-muted-foreground" />
           )}
-          <span className="max-w-44 truncate text-foreground/90">{pillLabel}</span>
-          <ChevronDown className="size-3 text-muted-foreground" />
+          <span className="min-w-0 truncate text-foreground/90">{pillLabel}</span>
+          <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
 

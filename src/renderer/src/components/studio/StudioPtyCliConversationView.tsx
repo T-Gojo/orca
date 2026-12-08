@@ -309,7 +309,7 @@ export function StudioPtyCliConversationView(props: {
             className="w-full resize-none bg-transparent px-1 py-1 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           <div className="mt-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
               <Button
                 type="button"
                 variant="ghost"
@@ -319,7 +319,7 @@ export function StudioPtyCliConversationView(props: {
               >
                 <Plus className="size-4 text-muted-foreground" />
               </Button>
-              <div className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground">
+              <div className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground">
                 <AgentIcon agent={props.agent} size={14} />
                 <span>{agentLabel}</span>
               </div>
@@ -337,7 +337,7 @@ export function StudioPtyCliConversationView(props: {
               <StudioAccountPicker agent={props.agent} mode="active-session" />
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button type="button" variant="ghost" size="xs">

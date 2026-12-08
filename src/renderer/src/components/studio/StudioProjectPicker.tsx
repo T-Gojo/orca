@@ -155,18 +155,20 @@ export function StudioProjectPicker(props: {
           type="button"
           variant="ghost"
           size="xs"
+          className="min-w-14 max-w-36 shrink"
           data-studio-project-picker="true"
+          title={triggerLabel}
           aria-label={t('studio.projectPicker.ariaLabel', 'Select project: {{project}}', {
             project: triggerLabel
           })}
         >
           {selectedOption && !selectedOption.isFolder ? (
-            <FolderGit2 className="size-3.5 text-muted-foreground" />
+            <FolderGit2 className="size-3.5 shrink-0 text-muted-foreground" />
           ) : (
-            <Folder className="size-3.5 text-muted-foreground" />
+            <Folder className="size-3.5 shrink-0 text-muted-foreground" />
           )}
-          <span className="max-w-40 truncate text-foreground/90">{triggerLabel}</span>
-          <ChevronDown className="size-3 text-muted-foreground" />
+          <span className="min-w-0 truncate text-foreground/90">{triggerLabel}</span>
+          <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
 

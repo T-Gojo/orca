@@ -64,6 +64,7 @@ export function StudioAccountPicker(props: {
           variant="ghost"
           size="xs"
           disabled={switching}
+          className={props.compactToolbar ? undefined : 'min-w-14 max-w-32 shrink'}
           data-studio-account-picker={agent}
           aria-label={t('studio.accountPicker.ariaLabel', '{{agent}} account: {{account}}', {
             agent: agentLabel,
@@ -84,7 +85,7 @@ export function StudioAccountPicker(props: {
               {pillLabel}
             </span>
           ) : (
-            <span className="max-w-32 truncate text-foreground/90">{pillLabel}</span>
+            <span className="min-w-0 truncate text-foreground/90">{pillLabel}</span>
           )}
           <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
         </Button>

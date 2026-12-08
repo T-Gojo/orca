@@ -198,8 +198,8 @@ export function StudioNewConversationStage(): React.JSX.Element {
             className="w-full resize-none bg-transparent px-1 py-1 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
               <Button
                 type="button"
                 variant="ghost"
@@ -212,13 +212,19 @@ export function StudioNewConversationStage(): React.JSX.Element {
 
               <Popover open={cliPickerOpen} onOpenChange={setCliPickerOpen}>
                 <PopoverTrigger asChild>
-                  <Button type="button" variant="ghost" size="xs">
-                    <Sparkles className="size-3.5 text-studio-send-accent" />
-                    <AgentIcon agent={draftAgent} size={13} />
-                    <span className="font-medium text-foreground">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="max-w-36"
+                    title={selectedEntry?.label ?? draftAgent}
+                  >
+                    <Sparkles className="size-3.5 shrink-0 text-studio-send-accent" />
+                    <AgentIcon agent={draftAgent} size={13} className="shrink-0" />
+                    <span className="min-w-0 truncate font-medium text-foreground">
                       {selectedEntry?.label ?? draftAgent}
                     </span>
-                    <ChevronDown className="size-3 text-muted-foreground" />
+                    <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent align="start" className="w-72">
@@ -276,7 +282,7 @@ export function StudioNewConversationStage(): React.JSX.Element {
               <StudioProjectPicker targetWorktreeId={targetWorktreeId} targetRepo={targetRepo} />
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button type="button" variant="ghost" size="xs">
