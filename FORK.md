@@ -1038,11 +1038,13 @@ standalone Electron window (`Orca Companion`):
         Vibe, Copilot, and OpenCode), and hides `↑ Scroll this message to top` on short/normal replies.
     - **Mistral Vibe Official ACP (`vibe-acp`), Workspace Folder-Trust Sync & Headless Virtual Screen Fallback:**
       - `src/main/mistral/mistral-vibe-acp-launch-spec.ts`, `mistral-vibe-acp-dialect.ts`, `acp-launch-registry.ts`,
-        `acp-select-choices.ts`, `acp-instructions.ts`, `agent-session-setup-commands.ts`, `studio-cli-launch.ts`,
-        `studio-cli-models-ipc.ts`: wires `mistral-vibe` onto its official `vibe-acp` (3.1+) structured ACP native-chat
-        server (full chat bubbles, tool cards, live progress, `/compact`, form question elicitations, `ask / accept-edits /
-        smart-approve / auto-approve` permission modes, `low / high / max` thinking levels, and cached
-        `model_catalog_cache.json` model discovery).
+        `acp-select-choices.ts`, `acp-instructions.ts`, `agent-session-setup-commands.ts`,
+        `agent-chat-permission-support.ts`, `agent-session-option-catalog-mistral-vibe.ts`,
+        `agent-session-option-catalog.ts`, `native-chat-agent-profiles.ts`, `bot-types.ts`, `bot-skill-projects.ts`,
+        `structured-chat-naming-runtime.ts`, `studio-cli-launch.ts`, `studio-cli-models-ipc.ts`: wires `mistral-vibe`
+        onto its official `vibe-acp` (3.1+) structured ACP native-chat server (full chat bubbles, tool cards, live
+        progress, `/compact`, form question elicitations, `ask / accept-edits / smart-approve / auto-approve` permission
+        modes, `low / high / max` thinking levels, and instant session-free `model_catalog_cache.json` model discovery).
       - `src/main/mistral/vibe-trusted-folders.ts` (`vibe-trusted-folders.test.ts`), `spawn-host-env.ts`: atomically
         syncs opened Orca workspace folders and git repo roots into `$VIBE_HOME/trusted_folders.toml` (while honoring
         `untrusted = [...]` and skipping `$HOME` / scratch dirs) so neither `vibe-acp` nor terminal `vibe` halts on

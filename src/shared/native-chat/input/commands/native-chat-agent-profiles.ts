@@ -130,6 +130,11 @@ const NATIVE_CHAT_AGENT_PROFILES: Record<NativeChatAgent, NativeChatAgentProfile
   codebuddy: {
     skillPrefix: '/',
     skillSourceOwner: 'codebuddy'
+  },
+  // Fork: Mistral Vibe (`vibe-acp`) reads `~/.vibe/skills` and `.vibe/skills` (plus `.agents/skills`).
+  'mistral-vibe': {
+    skillPrefix: '/',
+    skillSourceOwner: 'mistral-vibe'
   }
 }
 

@@ -126,6 +126,13 @@ export const AGENT_SESSION_SETUP_COMMANDS = [
     loginCommand: [],
     systemLoginCommand: ['agy'],
     loginEnv: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' }
+  },
+  // Fork: Mistral Vibe (`vibe-acp`) structured chat setup & install commands.
+  {
+    agent: 'mistral-vibe',
+    loginCommand: ['vibe', '--setup'],
+    installCommand: 'curl -LsSf https://mistral.ai/vibe/install.sh | bash',
+    windowsInstallScript: 'https://mistral.ai/vibe/install.ps1'
   }
 ] as const
 
