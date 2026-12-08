@@ -31754,6 +31754,9 @@
       "connectedHint": "Send a message below to drive the official CLI directly, or open Terminal in Overview for full interactive TUI control.",
       "copyReply": "Copy output",
       "liveOutput": "Official CLI live stream",
+      "quickKeys": "Send key:",
+      "keyEnter": "Enter",
+      "keyEsc": "Esc",
       "openTerminal": "Open raw CLI terminal",
       "interrupt": "Interrupt CLI"
     },

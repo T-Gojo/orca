@@ -30,6 +30,72 @@ function humanizeModelAlias(id: string): string {
     .join(' ')
 }
 
+type VibeCachedCatalogModel = {
+  id: string
+  label: string
+  efforts?: { value: string; label: string }[]
+}
+
+async function readVibeCachedModelCatalog(vibeHome: string): Promise<VibeCachedCatalogModel[]> {
+  try {
+    const raw = await readFile(join(vibeHome, 'model_catalog_cache.json'), 'utf8')
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null) {
+      return []
+    }
+    const rows: VibeCachedCatalogModel[] = []
+    for (const bucket of Object.values(parsed)) {
+      if (typeof bucket !== 'object' || bucket === null || !('payload' in bucket)) {
+        continue
+      }
+      const payload = bucket.payload
+      if (typeof payload !== 'object' || payload === null || !('models' in payload)) {
+        continue
+      }
+      const list = payload.models
+      if (!Array.isArray(list)) {
+        continue
+      }
+      for (const item of list) {
+        if (typeof item !== 'object' || item === null || !('id' in item)) {
+          continue
+        }
+        const id = typeof item.id === 'string' ? item.id.trim() : ''
+        if (!id) {
+          continue
+        }
+        const label =
+          'label' in item && typeof item.label === 'string' && item.label.trim()
+            ? item.label.trim()
+            : humanizeModelAlias(id)
+        let efforts: { value: string; label: string }[] | undefined
+        if (
+          'parameters' in item &&
+          typeof item.parameters === 'object' &&
+          item.parameters !== null
+        ) {
+          const reasoning = 'reasoning' in item.parameters ? item.parameters.reasoning : undefined
+          if (Array.isArray(reasoning)) {
+            const mapped = reasoning
+              .filter((val): val is string => typeof val === 'string' && val !== 'none')
+              .map((val) => ({
+                value: val,
+                label: `${val.charAt(0).toUpperCase()}${val.slice(1)}`
+              }))
+            if (mapped.length > 0) {
+              efforts = mapped
+            }
+          }
+        }
+        rows.push({ id, label, ...(efforts ? { efforts } : {}) })
+      }
+    }
+    return rows
+  } catch {
+    return []
+  }
+}
+
 async function discoverMistralVibeModels(): Promise<StudioCliModelDiscoveryResult> {
   const vibeHome = process.env.VIBE_HOME?.trim() || join(homedir(), '.vibe')
   const configPath = join(vibeHome, 'config.toml')
@@ -54,29 +120,44 @@ async function discoverMistralVibeModels(): Promise<StudioCliModelDiscoveryResul
     // No custom ~/.vibe/config.toml yet; use built-in Vibe models.
   }
 
+  const cachedModels = await readVibeCachedModelCatalog(vibeHome)
+  const cachedById = new Map(cachedModels.map((entry) => [entry.id, entry]))
+
   const seen = new Set<string>()
   const models: StudioDiscoveredCliModel[] = []
   const standardEfforts = [
     { value: 'low', label: 'Low' },
-    { value: 'medium', label: 'Medium' },
-    { value: 'high', label: 'High' }
+    { value: 'high', label: 'High' },
+    { value: 'max', label: 'Max' }
   ]
 
-  const pushModel = (id: string, label?: string): void => {
+  const pushModel = (
+    id: string,
+    label?: string,
+    efforts?: { value: string; label: string }[]
+  ): void => {
     if (!id || seen.has(id)) {
       return
     }
     seen.add(id)
+    const cached = cachedById.get(id)
+    const resolvedEfforts = efforts ?? cached?.efforts ?? standardEfforts
     models.push({
       id,
-      label: label ?? humanizeModelAlias(id),
+      label: label ?? cached?.label ?? humanizeModelAlias(id),
       isDefault: activeModel ? id === activeModel : models.length === 0,
-      efforts: standardEfforts
+      defaultEffort: resolvedEfforts.some((e) => e.value === 'high')
+        ? 'high'
+        : resolvedEfforts[0]?.value,
+      efforts: resolvedEfforts
     })
   }
 
   if (activeModel) {
     pushModel(activeModel)
+  }
+  for (const entry of cachedModels) {
+    pushModel(entry.id, entry.label, entry.efforts)
   }
   for (const alias of customAliases) {
     pushModel(alias)
@@ -90,7 +171,7 @@ async function discoverMistralVibeModels(): Promise<StudioCliModelDiscoveryResul
     agent: 'mistral-vibe',
     models,
     defaultModelId: defaultRow?.id ?? null,
-    defaultEffort: null
+    defaultEffort: defaultRow?.defaultEffort ?? 'high'
   }
 }
 

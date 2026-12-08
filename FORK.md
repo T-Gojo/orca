@@ -1036,6 +1036,20 @@ standalone Electron window (`Orca Companion`):
         next to `Copy` on both assistant response bars and user prompt bubbles across all CLIs (native rollback/fork for
         Codex & Claude, plus context-preserved `promptDelivery: 'draft'` rewind for Antigravity, Gemini, Kiro, Mistral
         Vibe, Copilot, and OpenCode), and hides `↑ Scroll this message to top` on short/normal replies.
+    - **Mistral Vibe Official ACP (`vibe-acp`), Workspace Folder-Trust Sync & Headless Virtual Screen Fallback:**
+      - `src/main/mistral/mistral-vibe-acp-launch-spec.ts`, `mistral-vibe-acp-dialect.ts`, `acp-launch-registry.ts`,
+        `acp-select-choices.ts`, `acp-instructions.ts`, `agent-session-setup-commands.ts`, `studio-cli-launch.ts`,
+        `studio-cli-models-ipc.ts`: wires `mistral-vibe` onto its official `vibe-acp` (3.1+) structured ACP native-chat
+        server (full chat bubbles, tool cards, live progress, `/compact`, form question elicitations, `ask / accept-edits /
+        smart-approve / auto-approve` permission modes, `low / high / max` thinking levels, and cached
+        `model_catalog_cache.json` model discovery).
+      - `src/main/mistral/vibe-trusted-folders.ts` (`vibe-trusted-folders.test.ts`), `spawn-host-env.ts`: atomically
+        syncs opened Orca workspace folders and git repo roots into `$VIBE_HOME/trusted_folders.toml` (while honoring
+        `untrusted = [...]` and skipping `$HOME` / scratch dirs) so neither `vibe-acp` nor terminal `vibe` halts on
+        interactive folder-trust prompts.
+      - `StudioPtyCliConversationView.tsx`: replaces regex ANSI stripping with an `@xterm/headless` 2D virtual screen
+        buffer (`readTerminalContextText`) plus one-click quick keys (`Enter`, `1`, `2`, `y`, `n`, `Esc`) so genuinely
+        TUI-only CLIs (`aider`, `openclaw`, etc.) never garble cursor redraws, spinners, or box-drawing dialogs.
   - `src/shared/ui-chrome/companion-route.ts`, `src/main/window/companion-hub-window.ts`,
     `src/main/ipc/companion-hub/companion-hub-ipc.ts`, `src/preload/api/window-ui/companion-hub-bridge.ts`,
     `src/renderer/src/components/companion-hub/CompanionHubShell.tsx`,

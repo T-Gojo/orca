@@ -10,6 +10,7 @@ import type { ConfirmationDialogContextValue } from '@/components/dismiss/confir
 import { launchStudioCliConversation } from '@/components/studio/studio-cli-launch'
 import { getStudioUiState } from '@/components/studio/studio-ui-store'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { useAppStore } from '@/store/index'
 import type { NativeChatRewindSurface } from './use-native-chat-rewind-host'
@@ -125,6 +126,7 @@ export function useUniversalCliRewindFallback(input: {
   target: RuntimeClientTarget
 }): NativeChatRewindSurface | undefined {
   const [pending, setPending] = useState(false)
+  const t = useTranslate()
 
   const request = useCallback(
     async (itemId: string, confirm: ConfirmationDialogContextValue) => {
@@ -132,13 +134,13 @@ export function useUniversalCliRewindFallback(input: {
         return
       }
       const ok = await confirm({
-        title: translate('components.native-chat.rewind.title', 'Rewind to here?'),
-        description: translate(
+        title: t('components.native-chat.rewind.title', 'Rewind to here?'),
+        description: t(
           'components.native-chat.rewind.confirmation',
           'Discard this message and everything after it? The message returns to the composer so you can edit and resend it. File changes on disk are kept.'
         ),
-        confirmLabel: translate('components.native-chat.rewind.confirm', 'Rewind'),
-        cancelLabel: translate('components.native-chat.rewind.cancel', 'Cancel'),
+        confirmLabel: t('components.native-chat.rewind.confirm', 'Rewind'),
+        cancelLabel: t('components.native-chat.rewind.cancel', 'Cancel'),
         confirmVariant: 'destructive'
       })
       if (!ok) {
@@ -154,7 +156,7 @@ export function useUniversalCliRewindFallback(input: {
         setPending
       })
     },
-    [input.agent, input.sessionId, input.tabId, input.target, input.worktreeId, pending]
+    [input.agent, input.sessionId, input.tabId, input.target, input.worktreeId, pending, t]
   )
 
   return useMemo<NativeChatRewindSurface | undefined>(() => {
@@ -162,10 +164,8 @@ export function useUniversalCliRewindFallback(input: {
       return undefined
     }
     return {
-      disabledReason: pending
-        ? translate('studio.rewind.inProgress', 'Rewinding conversation…')
-        : null,
+      disabledReason: pending ? t('studio.rewind.inProgress', 'Rewinding conversation…') : null,
       request
     }
-  }, [input.agent, input.enabled, input.worktreeId, pending, request])
+  }, [input.agent, input.enabled, input.worktreeId, pending, request, t])
 }

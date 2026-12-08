@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { Terminal as HeadlessTerminal } from '@xterm/headless'
 import {
   ArrowRight,
   ChevronDown,
@@ -20,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
+import { readTerminalContextText } from '@/lib/agent-session/context/terminal-context-text'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { StudioModelPicker } from './StudioModelPicker'
@@ -32,15 +34,34 @@ import {
 import { toggleStudioDrawer, updateStudioUiState, useStudioUiSelector } from './studio-ui-store'
 import { useStudioSlashComposer } from './use-studio-slash-composer'
 
-// Fork: clean Antigravity-styled conversation bridge for TUI-only official CLIs (e.g. mistral-vibe, aider, openclaw).
+// Fork: clean Antigravity-styled conversation bridge for TUI-only official CLIs (e.g. aider, openclaw).
+// Uses @xterm/headless + readTerminalContextText so 2D cursor redraws, spinners, and box dialogs never garble.
 
-function stripAnsiSequences(raw: string): string {
-  const esc = String.fromCharCode(0x1b)
-  const bel = String.fromCharCode(0x07)
-  const osc = new RegExp(`${esc}\\][^${bel}${esc}]*(?:${bel}|${esc}\\\\)`, 'g')
-  const csi = new RegExp(`${esc}\\[[0-?]*[ -/]*[@-~]`, 'g')
-  const single = new RegExp(`${esc}[@-_]`, 'g')
-  return raw.replace(osc, '').replace(csi, '').replace(single, '').replace(/\r\n?/g, '\n')
+const VIRTUAL_SCREEN_COLS = 100
+const VIRTUAL_SCREEN_ROWS = 36
+const VIRTUAL_SCROLLBACK_ROWS = 600
+const MAX_CACHED_OUTPUT_CHARS = 32_000
+
+const QUICK_TUI_KEYS: readonly {
+  id: string
+  sequence: string
+  kind: 'enter' | 'esc' | 'literal'
+}[] = [
+  { id: 'Enter', sequence: '\r', kind: 'enter' },
+  { id: '1', sequence: '1\r', kind: 'literal' },
+  { id: '2', sequence: '2\r', kind: 'literal' },
+  { id: 'y', sequence: 'y\r', kind: 'literal' },
+  { id: 'n', sequence: 'n\r', kind: 'literal' },
+  { id: 'Esc', sequence: '\x1b', kind: 'esc' }
+]
+
+function createVirtualScreen(): HeadlessTerminal {
+  return new HeadlessTerminal({
+    cols: VIRTUAL_SCREEN_COLS,
+    rows: VIRTUAL_SCREEN_ROWS,
+    scrollback: VIRTUAL_SCROLLBACK_ROWS,
+    allowProposedApi: true
+  })
 }
 
 export function StudioPtyCliConversationView(props: {
@@ -60,6 +81,7 @@ export function StudioPtyCliConversationView(props: {
   const [traceExpanded, setTraceExpanded] = useState(true)
   const [draft, setDraft] = useState('')
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const emulatorRef = useRef<HeadlessTerminal | null>(null)
   const agentLabel = getAgentLabel(props.agent)
 
   useEffect(() => {
@@ -71,19 +93,36 @@ export function StudioPtyCliConversationView(props: {
     if (!ptyId) {
       return
     }
-    return window.api.pty.onData((payload) => {
+    const emulator = createVirtualScreen()
+    emulatorRef.current = emulator
+
+    const unsubscribe = window.api.pty.onData((payload) => {
       if (payload.id !== ptyId || !payload.data) {
         return
       }
-      const cleaned = stripAnsiSequences(payload.data)
-      if (!cleaned.trim()) {
-        return
-      }
-      setLiveOutput((prev) => {
-        const merged = `${prev}${cleaned}`
-        return merged.length > 32_000 ? merged.slice(-32_000) : merged
+      emulator.write(payload.data, () => {
+        if (emulatorRef.current !== emulator) {
+          return
+        }
+        const projected = readTerminalContextText(emulator).trim()
+        if (!projected) {
+          return
+        }
+        setLiveOutput(
+          projected.length > MAX_CACHED_OUTPUT_CHARS
+            ? projected.slice(-MAX_CACHED_OUTPUT_CHARS)
+            : projected
+        )
       })
     })
+
+    return () => {
+      unsubscribe()
+      if (emulatorRef.current === emulator) {
+        emulatorRef.current = null
+      }
+      emulator.dispose()
+    }
   }, [props.ptyId])
 
   useEffect(() => {
@@ -92,6 +131,16 @@ export function StudioPtyCliConversationView(props: {
       node.scrollTop = node.scrollHeight
     }
   }, [turns.length, liveOutput])
+
+  const sendRawKeyToPty = useCallback(
+    (sequence: string) => {
+      if (!props.ptyId) {
+        return
+      }
+      window.api.pty.write(props.ptyId, sequence, 'driving')
+    },
+    [props.ptyId]
+  )
 
   const sendTextToPty = useCallback(
     (rawText: string) => {
@@ -113,6 +162,7 @@ export function StudioPtyCliConversationView(props: {
           : []),
         { id: `user-${Date.now()}`, role: 'user' as const, text, createdAt: Date.now() }
       ])
+      emulatorRef.current?.reset()
       setLiveOutput('')
       setDraft('')
       window.api.pty.write(props.ptyId, `${text}\r`, 'driving')
@@ -194,20 +244,44 @@ export function StudioPtyCliConversationView(props: {
 
           {liveOutput.trim() ? (
             <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => setTraceExpanded((v) => !v)}
-                className="flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <span>{t('studio.bridge.liveOutput', 'Official CLI live stream')}</span>
-                {traceExpanded ? (
-                  <ChevronDown className="size-3.5" />
-                ) : (
-                  <ChevronRight className="size-3.5" />
-                )}
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTraceExpanded((v) => !v)}
+                  className="flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <span>{t('studio.bridge.liveOutput', 'Official CLI live stream')}</span>
+                  {traceExpanded ? (
+                    <ChevronDown className="size-3.5" />
+                  ) : (
+                    <ChevronRight className="size-3.5" />
+                  )}
+                </button>
+                {traceExpanded && props.ptyId ? (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="mr-1 text-xs text-muted-foreground">
+                      {t('studio.bridge.quickKeys', 'Send key:')}
+                    </span>
+                    {QUICK_TUI_KEYS.map((item) => (
+                      <Button
+                        key={item.id}
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => sendRawKeyToPty(item.sequence)}
+                      >
+                        {item.kind === 'enter'
+                          ? t('studio.bridge.keyEnter', 'Enter')
+                          : item.kind === 'esc'
+                            ? t('studio.bridge.keyEsc', 'Esc')
+                            : item.id}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
               {traceExpanded ? (
-                <pre className="overflow-x-auto rounded-xl border border-studio-card-border bg-studio-card/70 p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground">
+                <pre className="overflow-x-auto rounded-xl border border-studio-card-border bg-studio-card/70 p-3.5 font-mono text-xs leading-relaxed whitespace-pre text-foreground">
                   {liveOutput.trim()}
                 </pre>
               ) : null}

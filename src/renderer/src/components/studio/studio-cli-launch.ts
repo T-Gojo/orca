@@ -44,6 +44,7 @@ const STRUCTURED_OR_TRANSCRIPT_FALLBACK = new Set<string>([
   'cline',
   'devin',
   'codebuddy',
+  'mistral-vibe',
   'pi'
 ])
 

@@ -60,10 +60,17 @@ export function acpWithCurrentMode(
 export function acpEffortOption(options: readonly SessionConfigOption[]): SelectOption | null {
   let effort: SelectOption | null = null
   for (const option of options) {
+    if (option.type !== 'select') {
+      continue
+    }
+    const choices = acpSelectChoices(option)
+    const isThinkingEffortMenu =
+      option.category === 'thinking' &&
+      choices.length > 0 &&
+      choices.every((choice) => choice.value !== 'true' && choice.value !== 'false')
     if (
-      option.category === 'thought_level' &&
-      option.type === 'select' &&
-      (!effort || acpSelectChoices(option).length > acpSelectChoices(effort).length)
+      (option.category === 'thought_level' || isThinkingEffortMenu) &&
+      (!effort || choices.length > acpSelectChoices(effort).length)
     ) {
       effort = option
     }

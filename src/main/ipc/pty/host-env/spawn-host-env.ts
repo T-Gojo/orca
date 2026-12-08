@@ -41,6 +41,7 @@ import type {
 import { inheritOmpLaunchEnvironment } from './omp-launch-environment'
 import { promoteAgentTeamsShimPath } from './path'
 import { applyMistralTerminalAccountPin } from '../../../mistral/mistral-terminal-account-pin'
+import { ensureVibeTrustedWorkspaceFolder } from '../../../mistral/vibe-trusted-folders'
 import { applyOpenCodeTerminalAccountPin } from '../../../opencode/opencode-terminal-account-pin'
 import type { GetSelectedCodexHomePath } from './types'
 import { clearProviderPtyState } from '../provider/state-cleanup'
@@ -198,6 +199,12 @@ async function resolvePtySpawnHostEnvForAct(args: PtySpawnHostEnvArgs): Promise<
   // Fork: the Mistral Vibe account pin is consumed at the same site as the codex pin (FORK.md
   // section 10) — this is the one host-env assembly both pty spawn preflights flow through.
   const mistralPinnedEnv = await applyMistralTerminalAccountPin(baseEnv, target)
+  if (target.runtime !== 'wsl' && args.cwd) {
+    await ensureVibeTrustedWorkspaceFolder({
+      cwd: args.cwd,
+      vibeHome: mistralPinnedEnv?.VIBE_HOME
+    }).catch(() => undefined)
+  }
   // Fork: the OpenCode account pin is consumed at the same site (FORK.md section 11): the pin
   // becomes upstream's ORCA_DATA_ACCOUNT_ID store request, applied by the host-env assembly below.
   const opencodePinnedEnv = await applyOpenCodeTerminalAccountPin(mistralPinnedEnv, target)

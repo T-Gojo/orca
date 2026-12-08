@@ -34,6 +34,10 @@ function formatCompactPathHint(rawPath: string): string {
   return `…/${segments.slice(-2).join('/')}`
 }
 
+function readUnifiedTabsSnapshot(open: boolean) {
+  return open ? useAppStore.getState().unifiedTabsByWorktree : null
+}
+
 export function StudioProjectPicker(props: {
   targetWorktreeId: string | null
   targetRepo: Repo | null
@@ -47,7 +51,7 @@ export function StudioProjectPicker(props: {
   const [highlightedIndex, setHighlightedIndex] = useState(0)
 
   const allOptions = useMemo<ProjectOption[]>(() => {
-    const tabsByWorktree = open ? useAppStore.getState().unifiedTabsByWorktree : null
+    const tabsByWorktree = readUnifiedTabsSnapshot(open)
     const items: ProjectOption[] = []
     for (const repo of repos) {
       const worktrees = worktreesByRepo[repo.id] ?? []
@@ -68,7 +72,7 @@ export function StudioProjectPicker(props: {
         }
       }
       worktrees.forEach((wt, index) => {
-        const branch = !folder && wt.branch ? wt.branch : null
+        const branch = !folder && wt.branch ? wt.branch.replace(/^refs\/heads\//, '') : null
         items.push({
           id: wt.id,
           repo,
