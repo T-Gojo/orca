@@ -42,7 +42,7 @@ export function openDetachedCompanionHub(section: CompanionHubSection = 'boards'
   const url = new URL(window.location.href)
   url.searchParams.set('app', 'companion')
   url.searchParams.set('section', section)
-  window.open(url.toString(), '_blank', 'noopener,noreferrer')
+  window.location.assign(url.toString())
 }
 
 export function StudioSidebar(): React.JSX.Element | null {

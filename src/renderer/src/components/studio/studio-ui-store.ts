@@ -8,6 +8,22 @@ export type StudioShellMode = 'studio' | 'workbench'
 export type StudioDrawerId = 'none' | 'review' | 'files' | 'terminal'
 export type StudioPermissionLevel = 'ask' | 'auto' | 'turbo'
 
+export type StudioCliModalRequest =
+  | {
+      nonce: number
+      kind: 'usage'
+      agent: TuiAgent
+      command: string
+    }
+  | {
+      nonce: number
+      kind: 'cli-output'
+      agent: TuiAgent
+      command: string
+      args: string
+      cwd?: string
+    }
+
 export type StudioUiState = {
   shellMode: StudioShellMode
   sidebarCollapsed: boolean
@@ -20,6 +36,7 @@ export type StudioUiState = {
   collapsedProjectIds: Readonly<Record<string, boolean>>
   projectFilterOpen: boolean
   projectFilterQuery: string
+  cliModalRequest: StudioCliModalRequest | null
 }
 
 const STORAGE_KEY = 'orca.fork.studioUi.v1'
@@ -36,7 +53,8 @@ function loadInitialState(): StudioUiState {
     draftTargetWorktreeId: null,
     collapsedProjectIds: {},
     projectFilterOpen: false,
-    projectFilterQuery: ''
+    projectFilterQuery: '',
+    cliModalRequest: null
   }
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY)
@@ -123,6 +141,41 @@ export function openStudioNewConversation(worktreeId?: string | null): void {
     activeDrawer: 'none',
     ...(worktreeId !== undefined ? { draftTargetWorktreeId: worktreeId } : {})
   })
+}
+
+let modalNonce = 0
+
+export function openStudioCliModal(
+  request:
+    | { kind: 'usage'; agent: TuiAgent; command?: string }
+    | { kind: 'cli-output'; agent: TuiAgent; command: string; args?: string; cwd?: string }
+): void {
+  modalNonce += 1
+  if (request.kind === 'usage') {
+    updateStudioUiState({
+      cliModalRequest: {
+        nonce: modalNonce,
+        kind: 'usage',
+        agent: request.agent,
+        command: request.command ?? 'usage'
+      }
+    })
+    return
+  }
+  updateStudioUiState({
+    cliModalRequest: {
+      nonce: modalNonce,
+      kind: 'cli-output',
+      agent: request.agent,
+      command: request.command,
+      args: request.args ?? '',
+      ...(request.cwd ? { cwd: request.cwd } : {})
+    }
+  })
+}
+
+export function closeStudioCliModal(): void {
+  updateStudioUiState({ cliModalRequest: null })
 }
 
 function subscribeStudioUi(listener: () => void): () => void {

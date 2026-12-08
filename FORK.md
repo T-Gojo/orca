@@ -971,9 +971,18 @@ standalone Electron window (`Orca Companion`):
       `Copilot`, `OpenCode`, `Hermes`, `Grok`, `Aider`, etc., plus `Turbo / Auto / Ask` permission mapping), routing
       the 24 structured/transcript CLIs through `NativeChatView` and the remaining 20 TUI-only CLIs through
       `StudioPtyCliConversationView` backed by their live official CLI PTY.
-    - **Right Floating `Overview` Card (`264 px`):** contextual `Review` (diffs), `Files`, on-demand `Terminal`, and
-      `Plugins ›` drawers, above live `Subagents` and `Background Tasks` lists (with an option in `⋮` to toggle Classic
-      Workbench).
+    - **Right Floating `Overview` Card (`264 px`):** contextual `Review` (diffs), `Files`, on-demand `Terminal`,
+      `Quota & Usage`, and `Plugins ›` drawers, above live `Subagents` and `Background Tasks` lists (with an option in
+      `⋮` to toggle Classic Workbench).
+    - **Universal Official-CLI `/` Slash-Command Suggestions & Execution (`src/shared/studio/studio-cli-slash-catalog.ts`,
+      `src/main/ipc/companion-hub/studio-cli-slash-ipc.ts`, `studio-cli-slash-executor.ts`,
+      `StudioCliCommandModal.tsx`, `StudioSlashCommandPopover.tsx`, `use-studio-slash-composer.ts`):** surfaces `/`
+      slash-command and workspace/personal skill autocomplete across `NativeChatView`, `StudioNewConversationStage`, and
+      `StudioPtyCliConversationView` for all 44 official CLIs; intercepts local/print-mode CLI commands (`/usage`,
+      `/quota`, `/status`, `/cost`, `/credits`, `/help`, `/changelog`, `/agents`, `/skills`, `/plugin`, `/hooks`,
+      `/permissions`, `/doctor`, `/diff`, `/files`, `/terminal`, `/plugins`, `/config`, `/new`) so they execute
+      instantly via live quota cards or non-interactive official CLI runs (`agy -p "/<cmd>"`, `claude mcp list`, etc.)
+      instead of being sent as billed LLM prose, and enables native `/compact` on `antigravity-acp-launch-spec.ts`.
   - `src/shared/ui-chrome/companion-route.ts`, `src/main/window/companion-hub-window.ts`,
     `src/main/ipc/companion-hub/companion-hub-ipc.ts`, `src/preload/api/window-ui/companion-hub-bridge.ts`,
     `src/renderer/src/components/companion-hub/CompanionHubShell.tsx`,

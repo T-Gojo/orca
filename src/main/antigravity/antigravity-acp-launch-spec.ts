@@ -141,6 +141,8 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
     fullAccessAtLaunch: true
   },
   instructions: deliverAntigravityInstructions,
+  // Fork: agy acp advertises /compact in availableCommands; allow structured /compact turns.
+  compaction: true,
   transcriptImport: ANTIGRAVITY_TRANSCRIPT_IMPORT,
   sessionHistory: ANTIGRAVITY_SESSION_HISTORY,
   privateTempDirectory: true,

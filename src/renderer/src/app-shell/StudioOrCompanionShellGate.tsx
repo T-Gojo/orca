@@ -2,6 +2,7 @@ import React, { Suspense } from 'react'
 import { Sparkles } from 'lucide-react'
 import { parseCompanionHubRouteFromSearch } from '../../../shared/ui-chrome/companion-route'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { StudioCliCommandModal } from '@/components/studio/StudioCliCommandModal'
 import { StudioWorkspaceShell } from '@/components/studio/StudioWorkspaceShell'
 import { updateStudioUiState, useStudioUiSelector } from '@/components/studio/studio-ui-store'
 import { useTranslate } from '@/i18n/use-translate'
@@ -35,12 +36,18 @@ export function StudioOrCompanionShellGate(props: {
   }
 
   if (shellMode === 'studio') {
-    return <StudioWorkspaceShell workbenchSlot={props.workbenchNode} pageSlot={props.pageNode} />
+    return (
+      <>
+        <StudioWorkspaceShell workbenchSlot={props.workbenchNode} pageSlot={props.pageNode} />
+        <StudioCliCommandModal />
+      </>
+    )
   }
 
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden">
       {props.classicWorkbenchShell}
+      <StudioCliCommandModal />
       <button
         type="button"
         onClick={() => updateStudioUiState({ shellMode: 'studio' })}

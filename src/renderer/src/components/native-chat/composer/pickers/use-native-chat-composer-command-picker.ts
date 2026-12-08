@@ -10,6 +10,7 @@ import {
   type NativeChatResumeCommand
 } from './use-native-chat-resume-command'
 import type { NativeChatStructuredComposerTransport } from '../submit/native-chat-structured-composer-transport'
+import { useStudioNativeChatSlashCommand } from '@/components/studio/studio-cli-slash-executor'
 import { useNativeChatSideChatCommand } from './use-native-chat-side-chat-command'
 import { useNativeChatMentionNameMatches } from '../../native-chat-composer-room'
 import type { NativeChatComposerRoom } from '../native-chat-composer-types'
@@ -103,6 +104,15 @@ export function useNativeChatComposerCommandPicker(
     setNotice
   })
   const side = useNativeChatSideChatCommand({ structuredTransport, picker, editor })
+  // Fork: intercept universal official-CLI & Studio slash commands (/usage, /credits, /help, /diff, etc.).
+  const studio = useStudioNativeChatSlashCommand({
+    structuredTransport,
+    agent,
+    terminalTabId,
+    picker,
+    editor,
+    setNotice
+  })
   // `/btw` and `/resume` never collide, so each draft and pick has at most one owner.
   const { consume: sideConsume, matchesDraft: sideMatches, interceptPick: sideIntercept } = side
   const {
@@ -110,13 +120,28 @@ export function useNativeChatComposerCommandPicker(
     matchesDraft: resumeMatches,
     interceptPick: resumeIntercept
   } = resume
+  const {
+    consume: studioConsume,
+    matchesDraft: studioMatches,
+    interceptPick: studioIntercept
+  } = studio
   const orcaCommands = useMemo(
     (): NativeChatResumeCommand => ({
-      matchesDraft: (draft) => sideMatches(draft) || resumeMatches(draft),
-      consume: (draft) => sideConsume(draft) || resumeConsume(draft),
-      interceptPick: (pick) => sideIntercept(resumeIntercept(pick))
+      matchesDraft: (draft) => studioMatches(draft) || sideMatches(draft) || resumeMatches(draft),
+      consume: (draft) => studioConsume(draft) || sideConsume(draft) || resumeConsume(draft),
+      interceptPick: (pick) => studioIntercept(sideIntercept(resumeIntercept(pick)))
     }),
-    [resumeConsume, resumeIntercept, resumeMatches, sideConsume, sideIntercept, sideMatches]
+    [
+      resumeConsume,
+      resumeIntercept,
+      resumeMatches,
+      sideConsume,
+      sideIntercept,
+      sideMatches,
+      studioConsume,
+      studioIntercept,
+      studioMatches
+    ]
   )
   return {
     picker,

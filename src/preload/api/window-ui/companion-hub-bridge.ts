@@ -1,4 +1,8 @@
 import { ipcRenderer } from 'electron'
+import type {
+  StudioCliSlashCommandRequest,
+  StudioCliSlashCommandResult
+} from '../../../shared/studio/studio-cli-slash-catalog'
 import {
   normalizeCompanionHubSection,
   type CompanionHubSection
@@ -8,6 +12,9 @@ export type CompanionHubApi = {
   openWindow: (section?: CompanionHubSection) => Promise<void>
   focusStudioWindow: () => Promise<void>
   onNavigateSection: (listener: (section: CompanionHubSection) => void) => () => void
+  runCliSlashCommand: (
+    request: StudioCliSlashCommandRequest
+  ) => Promise<StudioCliSlashCommandResult>
 }
 
 export const companionHubApi: CompanionHubApi = {
@@ -19,5 +26,6 @@ export const companionHubApi: CompanionHubApi = {
     }
     ipcRenderer.on('companionHub:navigateSection', handler)
     return () => ipcRenderer.removeListener('companionHub:navigateSection', handler)
-  }
+  },
+  runCliSlashCommand: (request) => ipcRenderer.invoke('companionHub:runCliSlashCommand', request)
 }

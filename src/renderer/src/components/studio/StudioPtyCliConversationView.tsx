@@ -21,7 +21,10 @@ import {
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
+import { StudioSlashCommandPopover } from './StudioSlashCommandPopover'
 import { toggleStudioDrawer, updateStudioUiState, useStudioUiSelector } from './studio-ui-store'
+import { useStudioSlashComposer } from './use-studio-slash-composer'
 
 // Fork: clean Antigravity-styled conversation bridge for TUI-only official CLIs (e.g. mistral-vibe, aider, openclaw).
 
@@ -48,6 +51,7 @@ export function StudioPtyCliConversationView(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const permission = useStudioUiSelector((s) => s.draftPermission)
+  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   const [turns, setTurns] = useState<BridgeTurn[]>([])
   const [liveOutput, setLiveOutput] = useState('')
   const [traceExpanded, setTraceExpanded] = useState(true)
@@ -82,29 +86,41 @@ export function StudioPtyCliConversationView(props: {
     }
   }, [turns.length, liveOutput])
 
-  const sendPrompt = useCallback(() => {
-    const text = draft.trim()
-    if (!text || !props.ptyId) {
-      return
-    }
-    setTurns((prev) => [
-      ...prev,
-      ...(liveOutput.trim()
-        ? [
-            {
-              id: `asst-${Date.now()}`,
-              role: 'assistant' as const,
-              text: liveOutput.trim(),
-              createdAt: Date.now()
-            }
-          ]
-        : []),
-      { id: `user-${Date.now()}`, role: 'user' as const, text, createdAt: Date.now() }
-    ])
-    setLiveOutput('')
-    setDraft('')
-    window.api.pty.write(props.ptyId, `${text}\r`, 'driving')
-  }, [draft, liveOutput, props.ptyId])
+  const sendTextToPty = useCallback(
+    (rawText: string) => {
+      const text = rawText.trim()
+      if (!text || !props.ptyId) {
+        return
+      }
+      setTurns((prev) => [
+        ...prev,
+        ...(liveOutput.trim()
+          ? [
+              {
+                id: `asst-${Date.now()}`,
+                role: 'assistant' as const,
+                text: liveOutput.trim(),
+                createdAt: Date.now()
+              }
+            ]
+          : []),
+        { id: `user-${Date.now()}`, role: 'user' as const, text, createdAt: Date.now() }
+      ])
+      setLiveOutput('')
+      setDraft('')
+      window.api.pty.write(props.ptyId, `${text}\r`, 'driving')
+    },
+    [liveOutput, props.ptyId]
+  )
+
+  const slash = useStudioSlashComposer({
+    agent: props.agent,
+    draft,
+    setDraft,
+    worktreeId: activeWorktreeId,
+    stageWithoutSession: false,
+    onSubmitPrompt: sendTextToPty
+  })
 
   const interruptCli = useCallback(() => {
     if (props.ptyId) {
@@ -194,20 +210,20 @@ export function StudioPtyCliConversationView(props: {
       </div>
 
       <div className="shrink-0 px-6 pb-5">
-        <div className="mx-auto w-full max-w-3xl rounded-2xl border border-studio-composer-border bg-studio-composer p-3 shadow-xs">
+        <div className="relative mx-auto w-full max-w-3xl rounded-2xl border border-studio-composer-border bg-studio-composer p-3 shadow-xs">
+          <StudioSlashCommandPopover {...slash.popoverProps} />
           <textarea
             rows={2}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                sendPrompt()
+            onKeyDown={slash.onKeyDown}
+            placeholder={t(
+              'studio.composer.messageAgentSlash',
+              'Message {{agent}}, or type / for CLI commands…',
+              {
+                agent: agentLabel
               }
-            }}
-            placeholder={t('studio.composer.messageAgent', 'Message {{agent}}…', {
-              agent: agentLabel
-            })}
+            )}
             className="w-full resize-none bg-transparent px-1 py-1 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           <div className="mt-2 flex items-center justify-between gap-2">
@@ -280,7 +296,7 @@ export function StudioPtyCliConversationView(props: {
               <button
                 type="button"
                 disabled={!draft.trim() || !props.ptyId}
-                onClick={sendPrompt}
+                onClick={slash.submitDraft}
                 aria-label={t('studio.composer.send', 'Send message')}
                 className="flex size-7 items-center justify-center rounded-full bg-studio-send-accent text-studio-send-foreground transition-colors hover:bg-studio-send-accent-hover disabled:opacity-40"
               >

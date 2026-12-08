@@ -31689,15 +31689,15 @@
       "heading": "Start a conversation with {{agent}}",
       "subheading": "Runs the official CLI under the hood with unified review, files, subagents, and background tasks.",
       "openProject": "Open a Project Folder",
-      "placeholder": "Ask anything, or describe what you want to build…"
+      "slashPlaceholder": "Ask anything, or type / for CLI commands and skills…"
     },
     "composer": {
       "removeAttachment": "Remove attachment",
       "attach": "Attach files",
       "voice": "Voice dictation",
       "startConversation": "Start conversation",
-      "messageAgent": "Message {{agent}}…",
-      "send": "Send message"
+      "send": "Send message",
+      "messageAgentSlash": "Message {{agent}}, or type / for CLI commands…"
     },
     "cliPicker": {
       "search": "Search all official CLIs…",
@@ -31723,7 +31723,8 @@
       "stopSubagent": "Stop subagent",
       "backgroundTasks": "Background Tasks",
       "noBackgroundTasks": "No running tasks",
-      "toggle": "Toggle Overview"
+      "toggle": "Toggle Overview",
+      "usage": "Quota & Usage"
     },
     "sidebar": {
       "newInProject": "New conversation in {{project}}",
@@ -31767,6 +31768,33 @@
     "terminalDrawer": {
       "header": "Live Workspace Terminal",
       "close": "Close terminal view"
+    },
+    "slashModal": {
+      "usageSubtitle": "Live official CLI & account quota readings",
+      "refresh": "Refresh",
+      "accounts": "Accounts",
+      "loadingUsage": "Reading live CLI quota usage…",
+      "noDirectQuota": "No direct quota meter is registered for this CLI yet. Click Refresh or open Accounts in Settings to configure credentials.",
+      "hideOtherClis": "Hide other CLI quotas",
+      "showOtherClis": "Show all configured CLI quotas",
+      "copied": "Copied",
+      "copy": "Copy",
+      "rerun": "Run again",
+      "runningCli": "Running official CLI command…",
+      "emptyOutput": "(Command completed with no output)",
+      "usageTitle": "{{agent}} Quota & Usage",
+      "cliTitle": "{{agent}} · /{{command}}",
+      "close": "Close",
+      "durationMs": "{{ms}} ms"
+    },
+    "slashMenu": {
+      "ariaLabel": "CLI slash commands and skills",
+      "commandsHeading": "CLI Commands",
+      "badgeInstant": "Instant",
+      "badgeAgent": "CLI",
+      "skillsHeading": "Skills",
+      "badgeSkill": "Skill",
+      "noMatches": "No matching CLI slash commands or skills"
     }
   },
   "companion": {

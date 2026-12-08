@@ -25,12 +25,15 @@ import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import {
   isStructuredChatCli,
   launchStudioCliConversation,
   resolveDefaultStudioWorktreeId
 } from './studio-cli-launch'
+import { StudioSlashCommandPopover } from './StudioSlashCommandPopover'
 import { updateStudioUiState, useStudioUiSelector } from './studio-ui-store'
+import { useStudioSlashComposer } from './use-studio-slash-composer'
 
 // Fork: Antigravity-styled New Conversation stage with universal official-CLI & autonomy picker.
 
@@ -96,13 +99,13 @@ export function StudioNewConversationStage(): React.JSX.Element {
     }
   }
 
-  const handleSubmit = (): void => {
-    if (!prompt.trim() && attachedFiles.length === 0) {
+  const handleSubmitPrompt = (text: string): void => {
+    if (!text.trim() && attachedFiles.length === 0) {
       return
     }
     const launched = launchStudioCliConversation({
       agent: draftAgent,
-      prompt,
+      prompt: text,
       worktreeId: targetWorktreeId,
       permission: draftPermission,
       attachedFiles
@@ -112,6 +115,15 @@ export function StudioNewConversationStage(): React.JSX.Element {
       setAttachedFiles([])
     }
   }
+
+  const slash = useStudioSlashComposer({
+    agent: draftAgent,
+    draft: prompt,
+    setDraft: setPrompt,
+    worktreeId: targetWorktreeId,
+    stageWithoutSession: true,
+    onSubmitPrompt: handleSubmitPrompt
+  })
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col justify-between bg-studio-canvas text-foreground">
@@ -146,7 +158,8 @@ export function StudioNewConversationStage(): React.JSX.Element {
       </div>
 
       <div className="shrink-0 px-6 pb-5">
-        <div className="mx-auto w-full max-w-3xl rounded-2xl border border-studio-composer-border bg-studio-composer p-3.5 shadow-xs">
+        <div className="relative mx-auto w-full max-w-3xl rounded-2xl border border-studio-composer-border bg-studio-composer p-3.5 shadow-xs">
+          <StudioSlashCommandPopover {...slash.popoverProps} />
           {attachedFiles.length > 0 ? (
             <div className="mb-2 flex flex-wrap gap-1.5">
               {attachedFiles.map((filePath) => (
@@ -172,15 +185,10 @@ export function StudioNewConversationStage(): React.JSX.Element {
             autoFocus
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                handleSubmit()
-              }
-            }}
+            onKeyDown={slash.onKeyDown}
             placeholder={t(
-              'studio.newConversation.placeholder',
-              'Ask anything, or describe what you want to build…'
+              'studio.newConversation.slashPlaceholder',
+              'Ask anything, or type / for CLI commands and skills…'
             )}
             className="w-full resize-none bg-transparent px-1 py-1 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
@@ -271,7 +279,7 @@ export function StudioNewConversationStage(): React.JSX.Element {
                     <DropdownMenuRadioGroup
                       value={targetRepo?.id ?? ''}
                       onValueChange={(repoId) => {
-                        const firstWt = useAppStore.getState().worktreesByRepo[repoId]?.[0]
+                        const firstWt = selectWorktreesByRepo(useAppStore.getState())[repoId]?.[0]
                         if (firstWt) {
                           updateStudioUiState({ draftTargetWorktreeId: firstWt.id })
                         }
@@ -332,7 +340,7 @@ export function StudioNewConversationStage(): React.JSX.Element {
               <button
                 type="button"
                 disabled={!prompt.trim() && attachedFiles.length === 0}
-                onClick={handleSubmit}
+                onClick={slash.submitDraft}
                 aria-label={t('studio.composer.startConversation', 'Start conversation')}
                 className="flex size-7 items-center justify-center rounded-full bg-studio-send-accent text-studio-send-foreground transition-colors hover:bg-studio-send-accent-hover disabled:opacity-40"
               >

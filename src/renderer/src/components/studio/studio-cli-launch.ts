@@ -11,6 +11,7 @@ import { activateStructuredAgentSessionTab } from '@/lib/agent-session/structure
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { activateTerminalTabOnOwner } from '@/lib/workspace/tabs/terminal-tab-owner-activation'
 import { useAppStore } from '@/store/index'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { updateStudioUiState, type StudioPermissionLevel } from './studio-ui-store'
 
 // Fork: unified official-CLI launcher & conversation activator across all 44 Orca CLIs.
@@ -83,8 +84,9 @@ export function resolveDefaultStudioWorktreeId(): string | null {
   if (store.activeWorktreeId) {
     return store.activeWorktreeId
   }
+  const worktreesByRepo = selectWorktreesByRepo(store)
   for (const repo of store.repos) {
-    const first = store.worktreesByRepo[repo.id]?.[0]
+    const first = worktreesByRepo[repo.id]?.[0]
     if (first) {
       return first.id
     }

@@ -7,6 +7,7 @@ import { isStructuredTab } from '../../../../shared/agent-session/view/structure
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { activateStudioConversation } from './studio-cli-launch'
 import {
   openStudioNewConversation,
@@ -135,7 +136,7 @@ export function StudioProjectSection(props: {
   newConversationOpen: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const worktrees = useAppStore((s) => s.worktreesByRepo[props.repo.id] ?? EMPTY_WORKTREES)
+  const worktrees = useAppStore((s) => selectWorktreesByRepo(s)[props.repo.id] ?? EMPTY_WORKTREES)
   const collapsed = useStudioUiSelector((s) => Boolean(s.collapsedProjectIds[props.repo.id]))
 
   const query = props.filterQuery.trim().toLowerCase()

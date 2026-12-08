@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileDiff,
   FileText,
+  Gauge,
   LayoutGrid,
   Square,
   SquareTerminal
@@ -25,6 +26,7 @@ import { useAppStore } from '@/store/index'
 import { SubagentClusterGlyph } from './StudioProjectConversations'
 import { openDetachedCompanionHub } from './StudioSidebar'
 import {
+  openStudioCliModal,
   toggleStudioDrawer,
   updateStudioUiState,
   useStudioUiSelector,
@@ -37,6 +39,7 @@ export function StudioOverviewCard(): React.JSX.Element | null {
   const t = useTranslate()
   const overviewOpen = useStudioUiSelector((s) => s.overviewOpen)
   const activeDrawer = useStudioUiSelector((s) => s.activeDrawer)
+  const draftAgent = useStudioUiSelector((s) => s.draftAgent)
   const activeView = useAppStore((s) => s.activeView)
 
   const feed = useBackgroundTasksFeed(overviewOpen)
@@ -156,6 +159,14 @@ export function StudioOverviewCard(): React.JSX.Element | null {
           label: t('studio.overview.terminal', 'Terminal'),
           icon: SquareTerminal
         })}
+        <button
+          type="button"
+          onClick={() => openStudioCliModal({ kind: 'usage', agent: draftAgent })}
+          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs text-foreground/85 transition-colors hover:bg-accent/60 hover:text-foreground"
+        >
+          <Gauge className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="truncate">{t('studio.overview.usage', 'Quota & Usage')}</span>
+        </button>
         <button
           type="button"
           onClick={() => {

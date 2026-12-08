@@ -7,6 +7,7 @@ import type {
 } from '../../../../../../shared/native-chat/input/commands/native-chat-slash-commands'
 import { nativeChatSessionSkills } from '../../../../../../shared/native-chat/input/commands/native-chat-skill-visibility'
 import { structuredSessionSlashCommands } from '../../../../../../shared/agent-session/view/structured-agent-session-slash-menu'
+import { mergeStudioCliSlashSuggestions } from '../../../../../../shared/studio/studio-cli-slash-catalog'
 import { withNativeChatResumeCommand } from '@/components/native-chat/composer/pickers/use-native-chat-resume-command'
 import { withNativeChatSideChatRows } from '@/components/native-chat/composer/pickers/use-native-chat-side-chat-command'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
@@ -34,7 +35,8 @@ export function useNativeChatComposerCatalog(
   const sideChatNotReady = structuredTransport?.sideChat?.notReadyReason ?? null
   const agentCommands = useMemo(() => {
     if (!structured) {
-      return getVerifiedNativeChatCommands(agent)
+      // Fork: include universal official-CLI & Studio slash commands across PTY chats too.
+      return mergeStudioCliSlashSuggestions(agent, getVerifiedNativeChatCommands(agent))
     }
     const commands = withNativeChatResumeCommand(
       structuredSessionSlashCommands(
@@ -48,7 +50,9 @@ export function useNativeChatComposerCatalog(
       accountUsage,
       fork
     )
-    return sideChat ? withNativeChatSideChatRows(commands, sideChatNotReady) : commands
+    const withSide = sideChat ? withNativeChatSideChatRows(commands, sideChatNotReady) : commands
+    // Fork: merge universal official-CLI & Studio slash commands (/usage, /credits, /goal, /boost, /help, etc.).
+    return mergeStudioCliSlashSuggestions(agent, withSide)
   }, [
     accountUsage,
     agent,
