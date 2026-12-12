@@ -1,5 +1,4 @@
 import { Settings } from 'lucide-react-native'
-import { useMemo, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
@@ -16,16 +15,11 @@ import { MobileHomeBots } from '../MobileHomeBots'
 import type { HomeBotRow } from '../bots/home-bot-rows'
 import { MobileHomeTasksSection } from '../MobileHomeTasksSection'
 import type { MobileHomeData } from '../use-mobile-home-data'
-// Fork: simplified Studio mobile overview (machine filter, active tasks, open projects per machine, chat-first).
-import { MobileForkBackgroundTasksSection } from './MobileForkBackgroundTasksSection'
+// Fork: show OpenClaw & Hermes Unified Chat + Setup right on the primary Feed tab (FORK.md §16).
 import { MobileForkEcosystemSection } from './MobileForkEcosystemSection'
-import {
-  MobileForkHostFilterBar,
-  MobileForkStudioProjectsSection
-} from './MobileForkStudioProjectsSection'
 import { MobileHomeTabHeader, MobileHomeTabHeaderButton } from './MobileHomeTabHeader'
 
-/** Home's first tab: simplified Studio overview of active tasks, open projects per machine, and connected desktops. */
+/** Home's first tab: bots, agents that need you or are working, the desktops, and Tasks. */
 export function MobileHomeFeedTab(props: {
   data: MobileHomeData
   active?: boolean
@@ -43,21 +37,10 @@ export function MobileHomeFeedTab(props: {
   const t = useMobileTranslation()
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
-  const [selectedHostId, setSelectedHostId] = useState<string | null>(null)
-  const hostFilter = data.sortedHosts.some((host) => host.id === selectedHostId)
-    ? selectedHostId
-    : null
-  const scopedActiveAgents = useMemo(
-    () =>
-      hostFilter === null
-        ? data.activeAgents
-        : data.activeAgents.filter((row) => row.hostId === hostFilter),
-    [data.activeAgents, hostFilter]
-  )
   // Settings lives here only, so it shows on every Feed state, pairing and loading included.
   const title = (
     <MobileHomeTabHeader
-      title={t('home.tabs.studioHome', 'Overview')}
+      title={t('home.tabs.feed', 'Feed')}
       trailing={
         <MobileHomeTabHeaderButton
           icon={Settings}
@@ -84,7 +67,6 @@ export function MobileHomeFeedTab(props: {
       </>
     )
   }
-  const hasActiveTasks = scopedActiveAgents.length > 0
   return (
     <>
       {title}
@@ -97,36 +79,27 @@ export function MobileHomeFeedTab(props: {
         keyboardShouldPersistTaps="handled"
       >
         <MobileHomeAppMoveBanner />
-        <MobileForkHostFilterBar
+        <MobileForkEcosystemSection
           hosts={data.sortedHosts}
+          hostFilter={null}
           hostStates={data.hostStates}
-          selectedHostId={hostFilter}
-          onSelect={setSelectedHostId}
+          allClients={data.allClients}
+          onPairDesktop={props.onPairDesktop}
+          active={props.active}
+          first
+        />
+        <MobileHomeBots
+          rows={data.bots.rows}
+          onOpen={props.onOpenBot}
+          onSeeAll={props.onSeeAllBots}
         />
         <MobileHomeActiveAgents
-          rows={scopedActiveAgents}
+          rows={data.activeAgents}
           hosts={data.sortedHosts}
           now={data.agentList.now}
           handlers={props.agentHandlers}
-          first={data.sortedHosts.length <= 1}
+          first={false}
           onSeeAll={props.onSeeAllAgents}
-        />
-        <MobileForkBackgroundTasksSection
-          hosts={data.sortedHosts}
-          hostFilter={hostFilter}
-          hostStates={data.hostStates}
-          allClients={data.allClients}
-          now={data.agentList.now}
-          active={props.active}
-        />
-        <MobileForkStudioProjectsSection
-          hosts={data.sortedHosts}
-          hostCatalog={data.sortedHostCatalog}
-          hostStates={data.hostStates}
-          worktreeInfo={data.worktreeInfo}
-          hostFilter={hostFilter}
-          first={!hasActiveTasks && data.sortedHosts.length <= 1}
-          onOpenHost={props.onOpenHost}
         />
         <MobileHomeHostList
           autoConnectHostIds={data.autoConnectHostIds}
@@ -143,19 +116,6 @@ export function MobileHomeFeedTab(props: {
           onPairDesktop={props.onPairDesktop}
         />
         <MobileHomeTasksSection connectedHosts={data.connectedHosts} onOpen={props.onOpenTasks} />
-        <MobileHomeBots
-          rows={data.bots.rows}
-          onOpen={props.onOpenBot}
-          onSeeAll={props.onSeeAllBots}
-        />
-        <MobileForkEcosystemSection
-          hosts={data.sortedHosts}
-          hostFilter={hostFilter}
-          hostStates={data.hostStates}
-          allClients={data.allClients}
-          onPairDesktop={props.onPairDesktop}
-          active={props.active}
-        />
         <MobileHomeAppUpdateCard />
       </ScrollView>
     </>

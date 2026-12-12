@@ -31674,7 +31674,6 @@
     }
   },
   "studio": {
-    "returnToStudio": "Studio UI",
     "drawer": {
       "reviewTitle": "Review Changes",
       "filesTitle": "Project Files",

@@ -81,7 +81,7 @@ function parseBooleanRecord(raw: unknown): Readonly<Record<string, boolean>> {
 
 function loadInitialState(): StudioUiState {
   const fallback: StudioUiState = {
-    shellMode: 'studio',
+    shellMode: 'workbench',
     sidebarCollapsed: false,
     overviewOpen: true,
     activeDrawer: 'none',
@@ -111,7 +111,6 @@ function loadInitialState(): StudioUiState {
     const record: Record<string, unknown> = { ...parsed }
     return {
       ...fallback,
-      shellMode: record.shellMode === 'workbench' ? 'workbench' : 'studio',
       sidebarCollapsed: record.sidebarCollapsed === true,
       draftAgent:
         typeof record.draftAgent === 'string' && isTuiAgent(record.draftAgent)
@@ -140,7 +139,6 @@ function persist(next: StudioUiState): void {
     globalThis.localStorage?.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        shellMode: next.shellMode,
         sidebarCollapsed: next.sidebarCollapsed,
         draftAgent: next.draftAgent,
         draftPermission: next.draftPermission,

@@ -969,6 +969,13 @@ persistent cache and lifecycle fixes:
 
 ### 26. Antigravity-styled Universal CLI Studio Shell & Detached Companion Hub (`?app=companion`)
 
+**Studio UI is parked.** Normal desktop windows now use Classic Workbench, even if the old build saved
+Studio as the selected shell. There is no Studio switch in the Workbench. Mobile uses the regular
+Feed, including bots, desktops and Tasks; new sessions default to Terminal unless Chat was explicitly
+selected. Saved sessions, account settings, native-chat tooling and the detached Companion still work.
+The complete previous layout is preserved at `archive/unified-studio-2026-12-13` (`6b19907cc6e`).
+The implementation notes below describe the parked layout; some code remains for shared chat features.
+
 Makes Orca's primary desktop window a calm, conversation-first 3-column Antigravity-style Studio UI powered by all 44
 official CLIs under the hood, while detaching non-IDE operational surfaces (Project Boards/Tasks, OpenClaw & Hermes
 Unified Ecosystem, Bots & Rooms, AI Vault, Disk Space, Mobile Pairing) onto a separate connected application route and

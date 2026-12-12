@@ -253,8 +253,6 @@ export function AppWorkspaceShell(props: {
       )}
     >
       <StudioOrCompanionShellGate
-        workbenchNode={workbenchNode}
-        pageNode={pageNode}
         classicWorkbenchShell={
           <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
             {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
