@@ -4,6 +4,7 @@ import { pruneGitWorktrees } from './worktree-prune-guard'
 import type { RemoveWorktreeResult } from '../../../../shared/worktree/create-types'
 import { assertWorktreeUnlockedForRemoval } from '../../../../shared/worktree/removal/removal'
 import { windowsLongPathGitArgs } from '../../../../shared/git/compatibility/windows-long-path-git-args'
+import { isShowRefNoMatchError } from '../../../../shared/git/refs/git-show-ref-no-match'
 import { removeUnregisteredHostCheckout } from '../../../filesystem/host-tree-removal'
 import { withSpan } from '../../../observability/tracer'
 import { parseWslPath } from '../../../wsl/filesystem/unc-path-access'
@@ -229,7 +230,11 @@ export async function localBranchExists(
       gitExecOptions(repoPath, options)
     )
     return true
-  } catch {
+  } catch (error) {
+    // Only show-ref exit 1 proves absence; other errors must fail removal, not skip branch cleanup.
+    if (!isShowRefNoMatchError(error)) {
+      throw error
+    }
     return false
   }
 }

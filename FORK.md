@@ -3,7 +3,7 @@
 This repository is a personal fork of [stablyai/orca](https://github.com/stablyai/orca) (`upstream`),
 kept at `T-Gojo/orca` (`origin`). All fork work lives on `main`. There are no other long-lived branches.
 
-**Upstream cutoff / last reviewed commit:** `82e701285e37` (`2026-12-01`, stored in `fork/UPSTREAM_CUTOFF`).
+**Upstream cutoff / last reviewed commit:** `9a6bb5b0c5c7` (`2026-12-16`, stored in `fork/UPSTREAM_CUTOFF`).
 Going forward, instead of doing full `git merge upstream/main` merges, this fork tracks upstream manually every
 2–3 days via `config/scripts/fork.sh upstream-check` and selectively cherry-picks or re-implements only the
 upstream features and fixes we want natively on `main`.
@@ -1124,6 +1124,23 @@ Instead, every 2–3 days (manually triggered):
 
 ### Review log
 
+- **2026-12-16** (`1878b6fa63d9..9a6bb5b0c5c7`, 4,721 commits, selective review & port):
+  - Cherry-picked cleanly (`git cherry-pick -x`):
+    - `43a802f6780` (`fix(fonts): list macOS fonts through AppKit instead of system_profiler`, 9 s → 0.15 s),
+    - `69337623f07` (`fix(terminal): fall back to stdin for multiline and trailing-backslash cmd.exe startup commands`),
+    - `0ca37e84996` (`fix(cli): match quoted Windows user PATH entries during CLI registration`),
+    - `d5493514691` (`fix(mobile): select a whole word when it wraps in the phone terminal`),
+    - `916bac3e0c3` (`fix(file-explorer): context-menu Delete skips selected rows outside the project`),
+    - `5991e16bdb6` (`fix(mobile): don't repeat output that arrived during a resize restream`),
+    - `3fb159aa140` (`fix(usage): show a new scope or range while a refresh scan runs`).
+  - Ported natively:
+    - `cac68f157a7` + upstream `codex-model-pricing.ts`: GPT-6.3 Astra, GPT-6.2 Sol/Astra, GPT-6.1 Terra, and GPT-5.1 Codex Mini pricing + CLI version requirement + dated snapshot suffix normalization (`-YYYY-MM-DD`).
+    - `de78c95f143`: show context percentage alongside token counts in `NativeChatContextUsageRing.tsx`.
+    - `c847ca05ab9`: accept `Home` and `End` in keybinding shortcuts (`parser.ts`).
+    - `0edff701948`: strip full `ESCAPE_SEQUENCE_PATTERN` so `tput sgr0` doesn't corrupt dev-server URL detection (`advertised-url-parsing.ts`).
+    - `e4a8de52646`: treat only `git show-ref` exit 1 as missing branch (`worktree-removal.ts`).
+    - `be51f0bcc58`: strip `.git` before trailing backslashes on Windows clone paths (`repo-clone-path.ts`).
+  - Skipped: telemetry additions, Bun AOT/Rust daemon rewrites, Feishu/Lark connectors, upstream Hermes/OpenClaw/browser-cookie suites, and large refactor chains with high drift against the fork.
 - **2026-12-05** (`82e701285e37..1878b6fa63d`, 1,362 commits, no full merge). Headless orchestration for Antigravity was
   already shipped as §17 (verified: installed build `2fc7c547bb1`, live setting `headless`, `agy -p` run OK). Upstream
   `5aa6d461f29` (re-enable agy headless print mode for commit messages/avatars) is already the fork's behaviour: the
