@@ -1,15 +1,5 @@
 import React, { Suspense, useEffect, useState } from 'react'
-import {
-  Archive,
-  ArrowLeft,
-  Bot,
-  HardDrive,
-  Kanban,
-  Loader2,
-  Radio,
-  RefreshCw,
-  Smartphone
-} from 'lucide-react'
+import { Archive, ArrowLeft, Bot, HardDrive, Kanban, Smartphone } from 'lucide-react'
 import {
   normalizeCompanionHubSection,
   type CompanionHubSection
@@ -17,16 +7,11 @@ import {
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { EcosystemChatPane } from '@/components/ecosystem/EcosystemChatPane'
-import { EcosystemSetupAndHermesPane } from '@/components/ecosystem/EcosystemSetupAndHermesPane'
-import { useEcosystemHub } from '@/components/right-sidebar/ecosystem/use-ecosystem-hub'
 import { SidebarBotsSection } from '@/components/bots/SidebarBotsSection'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 
-// Fork: detached Orca Companion application route & standalone window for Boards, OpenClaw & Hermes, Bots, Vault, Space & Mobile.
+// Fork: detached Orca Companion application route & standalone window for Boards, Bots, Vault, Space & Mobile.
 
 const TaskPage = lazy(() => import('../task-page/TaskPage'))
 const AiVaultSidebarPanel = lazy(
@@ -34,88 +19,6 @@ const AiVaultSidebarPanel = lazy(
 )
 const WorkspaceSpacePage = lazy(() => import('../workspace-space/WorkspaceSpacePage'))
 const MobilePage = lazy(() => import('../mobile/MobilePage'))
-
-function CompanionEcosystemSurface(): React.JSX.Element {
-  const t = useTranslate()
-  const hub = useEcosystemHub(true)
-
-  return (
-    <div className="flex h-full min-h-0 flex-1 flex-col bg-background">
-      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
-        <div className="flex items-center gap-2">
-          <Radio className="size-4 text-foreground" />
-          <h2 className="text-sm font-semibold text-foreground">
-            {t('companion.ecosystem.title', 'OpenClaw & Hermes Unified Hub')}
-          </h2>
-          <Badge variant={hub.status?.bridgeRunning ? 'secondary' : 'outline'}>
-            {hub.status?.bridgeRunning
-              ? t('rightSidebar.ecosystem.badgeOnline', 'Online')
-              : t('rightSidebar.ecosystem.badgeStopped', 'Stopped')}
-          </Badge>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant={hub.status?.bridgeRunning ? 'outline' : 'default'}
-            size="xs"
-            disabled={hub.busyAction !== null}
-            onClick={() => hub.runControl(hub.status?.bridgeRunning ? 'sync' : 'up')}
-          >
-            {hub.busyAction === 'up' || hub.busyAction === 'sync' ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : null}
-            {hub.status?.bridgeRunning
-              ? t('rightSidebar.ecosystem.syncNow', 'Sync Now')
-              : t('rightSidebar.ecosystem.startEcosystem', 'Start Ecosystem')}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            disabled={hub.isRefreshing}
-            aria-label={t('rightSidebar.ecosystem.refresh', 'Refresh ecosystem status')}
-            onClick={hub.refresh}
-          >
-            <RefreshCw className={cn('size-3.5', hub.isRefreshing && 'animate-spin')} />
-          </Button>
-        </div>
-      </div>
-
-      {hub.notice ? (
-        <div className="border-b border-border bg-secondary/40 px-5 py-1.5 text-xs text-foreground">
-          {hub.notice}
-        </div>
-      ) : null}
-      {hub.errorText ? (
-        <div className="border-b border-destructive/30 bg-destructive/10 px-5 py-1.5 text-xs text-destructive">
-          {hub.errorText}
-        </div>
-      ) : null}
-
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-        <EcosystemChatPane
-          messages={hub.status?.chatMessages ?? []}
-          busyAction={hub.busyAction}
-          bridgePort={hub.status?.bridgePort ?? 6770}
-          primaryBotName={hub.status?.primaryBotName ?? null}
-          onSendAsk={(prompt, useRikugan) => hub.submitAsk(prompt, true, useRikugan)}
-          onRunHermes={(mode, value) => hub.runHermes(mode, value)}
-          onClearChat={() => hub.runControl('clear-chat')}
-          onNotifyPhone={(message) => hub.runControl('notify', { message, channel: 'auto' })}
-        />
-        <EcosystemSetupAndHermesPane
-          status={hub.status}
-          busyAction={hub.busyAction}
-          skillResults={hub.skillResults}
-          onControl={hub.runControl}
-          onSearchSkills={(q) => hub.runHermes('skills-search', q)}
-          onInstallSkill={(target) => hub.runHermes('skills-install', target)}
-        />
-      </div>
-    </div>
-  )
-}
 
 export function CompanionHubShell(props: {
   initialSection: CompanionHubSection
@@ -160,7 +63,6 @@ export function CompanionHubShell(props: {
     icon: React.ComponentType<{ className?: string }>
   }[] = [
     { id: 'boards', label: t('companion.nav.boards', 'Boards & Tasks'), icon: Kanban },
-    { id: 'ecosystem', label: t('companion.nav.ecosystem', 'OpenClaw & Hermes'), icon: Radio },
     { id: 'bots', label: t('companion.nav.bots', 'Bots & Rooms'), icon: Bot },
     { id: 'vault', label: t('companion.nav.vault', 'AI Vault'), icon: Archive },
     { id: 'space', label: t('companion.nav.space', 'Disk Space'), icon: HardDrive },
@@ -219,7 +121,6 @@ export function CompanionHubShell(props: {
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
         <Suspense fallback={null}>
           {section === 'boards' ? <TaskPage /> : null}
-          {section === 'ecosystem' ? <CompanionEcosystemSurface /> : null}
           {section === 'bots' ? (
             <div className="scrollbar-sleek flex-1 overflow-y-auto p-6">
               <div className="mx-auto max-w-2xl">

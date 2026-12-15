@@ -1,20 +1,12 @@
 // Fork: detached Companion Hub application route & Studio shell mode contract.
 
-export const COMPANION_HUB_SECTIONS = [
-  'boards',
-  'ecosystem',
-  'bots',
-  'vault',
-  'space',
-  'mobile'
-] as const
+export const COMPANION_HUB_SECTIONS = ['boards', 'bots', 'vault', 'space', 'mobile'] as const
 
 export type CompanionHubSection = (typeof COMPANION_HUB_SECTIONS)[number]
 
 export function isCompanionHubSection(value: unknown): value is CompanionHubSection {
   return (
     value === 'boards' ||
-    value === 'ecosystem' ||
     value === 'bots' ||
     value === 'vault' ||
     value === 'space' ||

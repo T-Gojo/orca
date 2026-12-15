@@ -165,43 +165,6 @@ function parseDotEnvSimple(filePath) {
   return out
 }
 
-function stageEcosystemRuntime(homeDir, dryRun) {
-  const ecoRuntime = path.join(homeDir, '.config', 'orca-ecosystem', 'runtime')
-  const repoEco = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'ecosystem')
-  const mcpDest = path.join(ecoRuntime, 'orca-hermes-mcp.mjs')
-  if (!dryRun && fs.existsSync(repoEco)) {
-    fs.mkdirSync(ecoRuntime, { recursive: true, mode: 0o700 })
-    for (const f of [
-      'orca-openclaw-bridge.mjs',
-      'openclaw-bridge-dispatch.mjs',
-      'openclaw-whatsapp-adapter.mjs',
-      'orca-hermes-mcp.mjs',
-      'package.json'
-    ]) {
-      const src = path.join(repoEco, f)
-      if (fs.existsSync(src)) {
-        fs.copyFileSync(src, path.join(ecoRuntime, f))
-        if (f.endsWith('.mjs')) {
-          fs.chmodSync(path.join(ecoRuntime, f), 0o755)
-        }
-      }
-    }
-  }
-  const nodeBin = [
-    '/opt/homebrew/opt/node@24/bin/node',
-    '/opt/homebrew/bin/node',
-    '/usr/local/bin/node',
-    process.execPath
-  ].find((c) => fs.existsSync(c))
-  if (
-    fs.existsSync(mcpDest) ||
-    (dryRun && fs.existsSync(path.join(repoEco, 'orca-hermes-mcp.mjs')))
-  ) {
-    return { command: nodeBin || 'node', args: [mcpDest] }
-  }
-  return null
-}
-
 function discoverRikugan(homeDir) {
   const ecoEnv = parseDotEnvSimple(path.join(homeDir, '.config', 'orca-ecosystem', '.env'))
   const hermesEnv = parseDotEnvSimple(path.join(homeDir, '.hermes', '.env'))
@@ -331,11 +294,10 @@ function syncClaudeDesktopConfig(homeDir, servers, dryRun) {
   }
 }
 
-function collectExternalServers(homeDir, dryRun) {
+function collectExternalServers(homeDir) {
   const browserUse = discoverBrowserUse(homeDir)
   const computerUse = discoverComputerUse(homeDir)
   const dusk = discoverDusk(homeDir)
-  const orcaHermes = stageEcosystemRuntime(homeDir, dryRun)
   const rikugan = discoverRikugan(homeDir)
 
   // browser-use is opt-in (2026-12-04): Dusk + chrome-devtools cover browsing. Set ORCA_MCP_BROWSER_USE=1 to sync it again.
@@ -356,14 +318,6 @@ function collectExternalServers(homeDir, dryRun) {
       args: computerUse.args
     })
   }
-  if (orcaHermes) {
-    servers.push({
-      kind: 'stdio',
-      name: 'orca-hermes',
-      command: orcaHermes.command,
-      args: orcaHermes.args
-    })
-  }
   if (dusk) {
     servers.push({ kind: 'http', name: 'dusk', url: dusk.url, headers: dusk.headers })
   }
@@ -376,7 +330,7 @@ function collectExternalServers(homeDir, dryRun) {
 function main() {
   const { homeDir, orcaDataDir, dryRun, gatewayOnly } = parseArgs(process.argv.slice(2))
   // --gateway-only (Windows PC): touch only the shared gateway's servers, nothing Mac-specific.
-  const servers = gatewayOnly ? [] : collectExternalServers(homeDir, dryRun)
+  const servers = gatewayOnly ? [] : collectExternalServers(homeDir)
 
   // Fork (FORK.md §20): gateway-run servers become its URL; ORCA_MCP_GATEWAY=0 restores their stdio commands.
   applyGatewayServers(servers, homeDir)

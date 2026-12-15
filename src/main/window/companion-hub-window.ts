@@ -18,7 +18,7 @@ import {
 } from '../../shared/ui-chrome/companion-route'
 import { sendToTrustedUIRenderer } from '../ipc/ui'
 
-// Fork: dedicated detached window for Boards, OpenClaw & Hermes, Bots, AI Vault, Space, and Mobile.
+// Fork: dedicated detached window for Boards, Bots, AI Vault, Space, and Mobile.
 
 let companionWindow: BrowserWindow | null = null
 

@@ -5,7 +5,6 @@ import { useAppStore } from '@/store/index'
 import { usePluginViewCaptureStore } from '@/store/plugins/capture/plugin-view-capture'
 import { useBotShareReceiveRequest } from '@/components/bots/sharing/bot-share-receive-open'
 import { useHandToBotRequest } from '@/components/bots/hand-to-bot/hand-to-bot-open'
-import { useEcosystemPageOpen } from '@/components/ecosystem/ecosystem-page-store'
 import { pendingCreationOpensNativeChat } from '@/lib/workspace/creation/pending-worktree-creation'
 import { showsFloatingRightSidebarToggle } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import Sidebar from '../components/sidebar/index'
@@ -43,8 +42,6 @@ const SkillsPage = lazy(() => import('../components/skills/SkillsPage'))
 const ArtifactsPage = lazy(() => import('../components/artifacts/ArtifactsPage'))
 const WorkspaceSpacePage = lazy(() => import('../components/workspace-space/WorkspaceSpacePage'))
 const MobilePage = lazy(() => import('../components/mobile/MobilePage'))
-// Fork: full-workspace OpenClaw & Hermes Unified Chat + Setup surface (FORK.md §16).
-const EcosystemWorkspacePage = lazy(() => import('../components/ecosystem/EcosystemWorkspacePage'))
 const HandToBotFlow = lazy(() =>
   import('../components/bots/hand-to-bot/HandToBotFlow').then((module) => ({
     default: module.HandToBotFlow
@@ -141,15 +138,6 @@ function HandToBotMount(): React.JSX.Element | null {
   ) : null
 }
 
-function EcosystemWorkspaceMount(): React.JSX.Element | null {
-  const open = useEcosystemPageOpen()
-  return open ? (
-    <Suspense fallback={null}>
-      <EcosystemWorkspacePage />
-    </Suspense>
-  ) : null
-}
-
 function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
   const { activeView, hasActiveWorktree, activePendingCreationId, creationLayoutActive } = layout
   return (
@@ -162,7 +150,6 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
       {activeView === 'activity' ? <ActivityPrototypePage /> : null}
       {activeView === 'space' ? <WorkspaceSpacePage /> : null}
       {activeView === 'mobile' ? <MobilePage /> : null}
-      <EcosystemWorkspaceMount />
       <BotShareReceiveMount />
       <BotTemplatesMount />
       <HandToBotMount />

@@ -9,7 +9,6 @@ import { SERVE_PAIRING_HANDLER_GROUPS } from '../server/serve-pairing-handler-gr
 import { PLUGIN_HANDLER_GROUPS } from '../plugins/plugin-handler-groups'
 import { HOST_HANDLER_GROUPS } from '../hosts/host-handler-groups'
 import { WORKTREE_HANDLER_GROUPS } from '../workspaces/worktree-handler-groups'
-import { ECOSYSTEM_HANDLER_GROUP } from '../ecosystem/ecosystem-handler-group'
 import { SESSION_PEERS_HANDLER_GROUP } from '../session-peers/session-peers-handler-group'
 
 export type HandlerGroup = {
@@ -46,13 +45,12 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     load: async () => (await import('../accounts/account.js')).ACCOUNT_HANDLERS
   },
   AUTH_HANDLER_GROUP,
-  // Fork: cross-agent delegation, config & unified ecosystem.
+  // Fork: cross-agent delegation & config.
   {
     name: 'config',
     keys: ['config get', 'config set', 'config list'],
     load: async () => (await import('../config/config-handlers.js')).CONFIG_HANDLERS
   },
-  ECOSYSTEM_HANDLER_GROUP,
   {
     name: 'delegation',
     keys: ['delegation usage', 'delegation route', 'delegation advice', 'delegation preferences'],

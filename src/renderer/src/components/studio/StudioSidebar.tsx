@@ -355,7 +355,7 @@ export function StudioSidebar(): React.JSX.Element | null {
               onClick={() => openDetachedCompanionHub('boards')}
               aria-label={t(
                 'studio.sidebar.openCompanion',
-                'Open Companion Hub (Boards, Hermes & OpenClaw)'
+                'Open Companion Hub (Boards, Bots & Vault)'
               )}
               className="flex items-center gap-1 rounded-md px-2 py-1.5 text-2xs text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
             >
@@ -366,7 +366,7 @@ export function StudioSidebar(): React.JSX.Element | null {
           <TooltipContent side="top">
             {t(
               'studio.sidebar.companionTooltip',
-              'Open detached Companion app (Boards, OpenClaw & Hermes, Bots, Vault)'
+              'Open detached Companion app (Boards, Bots, Vault, Space & Mobile)'
             )}
           </TooltipContent>
         </Tooltip>

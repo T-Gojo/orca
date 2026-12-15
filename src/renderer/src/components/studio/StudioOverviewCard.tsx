@@ -132,10 +132,6 @@ export function StudioOverviewCard(props: {
                 <ExternalLink className="size-3.5" />
                 <span>{t('studio.overview.openBoards', 'Open Project Boards (Companion)')}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => openDetachedCompanionHub('ecosystem')}>
-                <ExternalLink className="size-3.5" />
-                <span>{t('studio.overview.openEcosystem', 'Open OpenClaw & Hermes Hub')}</span>
-              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => openDetachedCompanionHub('bots')}>
                 <ExternalLink className="size-3.5" />
                 <span>{t('studio.overview.openBots', 'Open Bots & Rooms')}</span>

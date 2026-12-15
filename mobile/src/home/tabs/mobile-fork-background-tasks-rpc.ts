@@ -30,6 +30,7 @@ const BackgroundTaskWorkerSchema = z.object({
   stage: z.string().nullable(),
   dispatchStatus: z.string(),
   paneKey: z.string().nullable(),
+  creatorPaneKey: z.string().nullable().default(null),
   worktreeId: z.string().nullable(),
   terminalHandle: z.string().nullable(),
   startedAt: z.number(),

@@ -13,8 +13,6 @@ import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
 import { MobileHomeTabHeader, MobileHomeTabHeaderButton } from './MobileHomeTabHeader'
-// Fork: Unified Ecosystem & Ask-Mac-Now card on Bots tab (FORK.md §16).
-import { MobileForkEcosystemSection } from './MobileForkEcosystemSection'
 
 /** Every bot on every paired computer and the servers they relay, needs-you first. */
 export function MobileHomeBotsTab(props: {
@@ -51,28 +49,11 @@ export function MobileHomeBotsTab(props: {
     return (
       <>
         {header}
-        <ScrollView
-          contentContainerStyle={[
-            { paddingBottom: props.bottomInset, paddingHorizontal: spacing.lg },
-            isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
-          ]}
-          keyboardShouldPersistTaps="handled"
-        >
-          <MobileForkEcosystemSection
-            hosts={data.sortedHosts}
-            hostFilter={null}
-            hostStates={data.hostStates}
-            allClients={data.allClients}
-            onPairDesktop={() => data.router.push('/pair-scan')}
-            active={props.active}
-            first
-          />
-          <MobileHomeTabEmpty
-            icon={Bot}
-            title={t('home.bots.noBotsTitle', 'No bots yet')}
-            message={t('home.bots.pairDesktop', 'Pair a desktop to see its bots here.')}
-          />
-        </ScrollView>
+        <MobileHomeTabEmpty
+          icon={Bot}
+          title={t('home.bots.noBotsTitle', 'No bots yet')}
+          message={t('home.bots.pairDesktop', 'Pair a desktop to see its bots here.')}
+        />
       </>
     )
   }
@@ -80,54 +61,40 @@ export function MobileHomeBotsTab(props: {
   return (
     <>
       {header}
-      <ScrollView
-        contentContainerStyle={[
-          { paddingBottom: props.bottomInset },
-          isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={{ paddingHorizontal: spacing.lg }}>
-          <MobileForkEcosystemSection
-            hosts={data.sortedHosts}
-            hostFilter={null}
-            hostStates={data.hostStates}
-            allClients={data.allClients}
-            onPairDesktop={() => data.router.push('/pair-scan')}
-            active={props.active}
-            first
-          />
-        </View>
-        {notice.kind === 'empty' ? (
-          <MobileHomeTabEmpty icon={Bot} title={notice.title} message={notice.message} />
-        ) : (
-          <>
-            {computers.length > 1 ? (
-              computers.map((computer, index) => (
-                <View key={computer.placeKey}>
-                  <View style={styles.computer}>
-                    <MobileHomeSectionHeading
-                      title={computer.label}
-                      count={computer.rows.length}
-                      first={index === 0}
-                    />
-                  </View>
-                  <MobileHomeBotRows rows={computer.rows} onOpen={props.onOpenBot} />
+      {notice.kind === 'empty' ? (
+        <MobileHomeTabEmpty icon={Bot} title={notice.title} message={notice.message} />
+      ) : (
+        <ScrollView
+          contentContainerStyle={[
+            { paddingBottom: props.bottomInset },
+            isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
+          ]}
+        >
+          {computers.length > 1 ? (
+            computers.map((computer, index) => (
+              <View key={computer.placeKey}>
+                <View style={styles.computer}>
+                  <MobileHomeSectionHeading
+                    title={computer.label}
+                    count={computer.rows.length}
+                    first={index === 0}
+                  />
                 </View>
-              ))
-            ) : (
-              <MobileHomeBotRows rows={rows} onOpen={props.onOpenBot} />
-            )}
-            {notice.kind === 'waiting' ? (
-              <View style={styles.connecting}>
-                <ActivityIndicator size="small" color={colors.textSecondary} />
+                <MobileHomeBotRows rows={computer.rows} onOpen={props.onOpenBot} />
               </View>
-            ) : notice.lines.length > 0 ? (
-              <MobileBotsListEnd lines={notice.lines} underRows={rows.length > 0} />
-            ) : null}
-          </>
-        )}
-      </ScrollView>
+            ))
+          ) : (
+            <MobileHomeBotRows rows={rows} onOpen={props.onOpenBot} />
+          )}
+          {notice.kind === 'waiting' ? (
+            <View style={styles.connecting}>
+              <ActivityIndicator size="small" color={colors.textSecondary} />
+            </View>
+          ) : notice.lines.length > 0 ? (
+            <MobileBotsListEnd lines={notice.lines} underRows={rows.length > 0} />
+          ) : null}
+        </ScrollView>
+      )}
     </>
   )
 }

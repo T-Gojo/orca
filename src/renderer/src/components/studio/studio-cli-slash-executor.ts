@@ -86,7 +86,7 @@ function executeStudioUiTarget(
       store.setActiveView('automations')
       return
     case 'companion':
-      openDetachedCompanionHub('ecosystem')
+      openDetachedCompanionHub('boards')
       return
     case 'new-conversation':
       store.setActiveView('terminal')

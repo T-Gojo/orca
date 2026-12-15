@@ -13,19 +13,18 @@ fork change or upstream port.
 
 ## Workflow
 
-| Command                                 | What it does                                                                                                                                   |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config/scripts/fork.sh upstream-check` | Fetch `upstream` and list all commits since `fork/UPSTREAM_CUTOFF` for manual selective review/porting.                                        |
-| `config/scripts/fork.sh build`          | Package `dist/mac-arm64/Orca.app` from the checkout, versioned `<next upstream patch>-custom.<date>.g<sha>`.                                   |
-| `config/scripts/fork.sh install`        | Replace `/Applications/Orca.app` (quit Orca first), delete staging copy, refresh Dock, and run `skills`, `hooks`, and `mcp`.                   |
-| `config/scripts/fork.sh skills`         | Install `fork/skills/*` (`agent-delegation`, `external-browser-mcp`) to all 6 CLI homes and ensure Vibe `skill_paths`.                         |
-| `config/scripts/fork.sh hooks`          | Install `~/.orca/bin/orca-rust-engine` and `fork/hooks/orca-auto-delegation.sh` for Claude Code, Codex, and Kiro.                              |
-| `config/scripts/fork.sh mcp`            | Upgrade `browser-use[cli]` and configure `browser-use`, `background-computer-use`, `dusk`, `rikugan`, and `orca-hermes` MCP across all 6 CLIs. |
-| `config/scripts/fork.sh ecosystem`      | Control or sync the Unified Ecosystem (`up`, `down`, `status`, `sync`, `ask`, `review`, `learn`).                                              |
-| `config/scripts/fork.sh mobile-build`   | Run `expo prebuild` and Gradle `assembleRelease` (`arm64-v8a` by default; `ORCA_ANDROID_ARCHS=all` for all ABIs).                              |
-| `config/scripts/fork.sh mobile-install` | Install the built Android APK over wireless/USB ADB (`--serial <id>`, `--remove-old` to uninstall legacy `com.stably.orca.mobile`).            |
-| `config/scripts/fork.sh dev`            | Run `pnpm dev` side by side with the installed app.                                                                                            |
-| `config/scripts/fork.sh sync`           | Legacy full merge (`git merge upstream/main`); only use if explicitly choosing to re-sync full history instead of selective porting.           |
+| Command                                 | What it does                                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `config/scripts/fork.sh upstream-check` | Fetch `upstream` and list all commits since `fork/UPSTREAM_CUTOFF` for manual selective review/porting.                              |
+| `config/scripts/fork.sh build`          | Package `dist/mac-arm64/Orca.app` from the checkout, versioned `<next upstream patch>-custom.<date>.g<sha>`.                         |
+| `config/scripts/fork.sh install`        | Replace `/Applications/Orca.app` (quit Orca first), delete staging copy, refresh Dock, and run `skills`, `hooks`, and `mcp`.         |
+| `config/scripts/fork.sh skills`         | Install `fork/skills/*` (`agent-delegation`, `external-browser-mcp`) to all 6 CLI homes and ensure Vibe `skill_paths`.               |
+| `config/scripts/fork.sh hooks`          | Install `~/.orca/bin/orca-rust-engine` and `fork/hooks/orca-auto-delegation.sh` for Claude Code, Codex, and Kiro.                    |
+| `config/scripts/fork.sh mcp`            | Upgrade `browser-use[cli]` and configure `browser-use`, `background-computer-use`, `dusk`, and `rikugan` MCP across all 6 CLIs.      |
+| `config/scripts/fork.sh mobile-build`   | Run `expo prebuild` and Gradle `assembleRelease` (`arm64-v8a` by default; `ORCA_ANDROID_ARCHS=all` for all ABIs).                    |
+| `config/scripts/fork.sh mobile-install` | Install the built Android APK over wireless/USB ADB (`--serial <id>`, `--remove-old` to uninstall legacy `com.stably.orca.mobile`).  |
+| `config/scripts/fork.sh dev`            | Run `pnpm dev` side by side with the installed app.                                                                                  |
+| `config/scripts/fork.sh sync`           | Legacy full merge (`git merge upstream/main`); only use if explicitly choosing to re-sync full history instead of selective porting. |
 
 - Use Node 24: `export PATH=/opt/homebrew/opt/node@24/bin:$PATH` before `pnpm` or `git commit` (hooks fail on newer Node).
 - Run `pnpm check:changed --base=origin/main --maxWorkers=2 --timeout=120` (or `--base=$(cat fork/UPSTREAM_CUTOFF)` for full fork diff) before every push.
@@ -586,30 +585,13 @@ Extends both the desktop-bundled mobile web UI and the standalone Android app wi
   - `config/scripts/fork.sh mobile-build`: configures `ANDROID_HOME` and Java 17, runs `expo prebuild --platform android --no-install`, and builds `mobile/android/app/build/outputs/apk/release/app-release.apk` via `./gradlew assembleRelease`.
   - `config/scripts/fork.sh mobile-install [--serial <id>] [--remove-old]`: installs the built release APK via ADB (`--remove-old` explicitly uninstalls `com.stably.orca.mobile` first; never uninstalls without the flag).
 
-### 16. Unified Ecosystem Connectors (Rikugan, OpenClaw Channels & Multimodal, Hermes Intelligence Suite)
+### 16. Unified Ecosystem Connectors (Archived 2026-12-16)
 
-Makes Orca the single orchestrator, UI, and local endpoint (`127.0.0.1:6770`) across Mac, Android (`dev.orca.app`), Telegram, and WhatsApp while keeping Rikugan on the Mac internal SSD as the single personal knowledge and continuity brain — engineered to keep running off the Mac internal SSD (`~/.config/orca-ecosystem/`) even when the external Thunder SSD is unplugged.
+**Removed from active Orca builds and archived at branch `archive/hermes-openclaw-2026-12-16` (`3199943424a`).**
+The custom OpenClaw channel bridge (Telegram/WhatsApp), Hermes Intelligence Suite (`orca-hermes` MCP, `hermes-suite` skill, learning/review/skills-hub connectors), `orca ecosystem` CLI/RPC methods, and Desktop/Mobile Ecosystem Hub UI have been cleanly unhooked and removed so Orca stays clean and independent.
 
-- **Rikugan Connector (`src/main/ecosystem/rikugan-connector.ts`, `rikugan-context-format.ts`, `fork/skills/rikugan/SKILL.md`):**
-  - Native TypeScript port of `Rikugan/integrations/hermes/plugin/rikugan/__init__.py` talking to `http://127.0.0.1:5680/v1/tools/*` and `/mcp`.
-  - Auto-provisions or reuses a scoped `Orca Ecosystem` standard-tier token (`RIKUGAN_TOKEN` in `~/.config/orca-ecosystem/.env`, mode `0600`, denying `brain.records.delete` and `brain.records.any`).
-  - **Strictly opt-in / explicit on-demand (`rikuganAutoContext: false`, `rikuganAutoRecord: false`):** normal and urgent tasks in Orca or any CLI (Claude Code, Codex/ChatGPT, Kiro, Antigravity, Mistral Vibe, OpenCode) **never** auto-query or auto-record to Rikugan (`orca-auto-delegation.sh` and `observeEcosystemTurnEnded` skip Rikugan completely by default). Rikugan is consulted or updated **only** when the user explicitly requests it (e.g. mentions `Rikugan`, `/rikugan`, `--rikugan`, or explicitly invokes `mcp__rikugan__*` tools). When explicitly invoked, `prefetchRikuganContext` deduplicates `seen` node IDs per session and `scrubSecretsForRikugan` redacts tokens/OTPs.
-- **OpenClaw Channel, Multimodal & Webhook Bridge (`src/main/ecosystem/openclaw-connector.ts`, `openclaw-bridge-daemon.ts` + `fork/ecosystem/orca-openclaw-bridge.mjs`):**
-  - Staged into `~/.config/orca-ecosystem/runtime/` (`com.thunder.orca-ecosystem-bridge` LaunchAgent on macOS; detached hidden Node process via `@orca/process-host` on Windows; `127.0.0.1:6770`).
-  - **Telegram:** long-polling Bot API, 6-digit single-use DM pairing (`orca ecosystem pair --code <n>`), live typing + throttled draft message edits, voice-note STT transcription, and `/status`, `/review`, `/rikugan` commands.
-  - **WhatsApp:** Baileys multi-device Web socket (`~/.config/orca-ecosystem/whatsapp-auth/`), QR pairing (`orca ecosystem whatsapp --login` + Desktop QR view), Note-to-Self ("Message Yourself") + owner allowlist, hard broadcast/story block (`status@broadcast`, `@newsletter`), outbound message-ID loop guard, `👀`/`✅` reactions, and voice PTT transcription.
-  - **Unified Endpoint & Webhooks:** `POST /v1/ask`, `POST /webhooks/:hookName`, and `POST /v1/notify` (proactive outbound push), typed via `ECOSYSTEM_CHANNEL_IDS` in `src/shared/ecosystem/ecosystem-types.ts`.
-- **Hermes Intelligence Suite (`src/main/ecosystem/hermes-learning-connector.ts`, `hermes-skills-hub.ts`, `fork/ecosystem/orca-hermes-mcp.mjs`, `fork/skills/hermes-suite/SKILL.md`):**
-  - Registers `orca-hermes` MCP across all 6 CLIs providing `orca_ptc` (Programmatic Tool Calling over a local Python/Unix-socket RPC kernel with 40%/60% `50 KB` stdout cap + spill file recovery), `orca_review` (independent senior reviewer subagent), `orca_skills_hub`, `orca_session_recall`, and `ecosystem_notify`.
-  - Enforces Trojan-Source/bidi unicode stripping, Hermes's `<=60`-char skill routing description rule, `skill-scanner` validation, and automatic snapshots in `~/.config/orca-ecosystem/skill-backups/` for 1-tap `undo-skill`.
-  - Replaces legacy standalone `ai.hermes.gateway` / `~/.hermes` completely so Orca is the sole unified runtime.
-- **CLI, RPC & UI surfaces:**
-  - `src/cli/specs/ecosystem.ts`, `src/cli/ecosystem/ecosystem-handlers.ts`, `src/cli/ecosystem/ecosystem-handler-group.ts` (`orca ecosystem {up|down|status|sync|ask|review|learn|undo-skill|skills|pair|telegram|whatsapp|notify}`).
-  - Shared conversation history (`src/main/ecosystem/ecosystem-chat-store.ts` → `~/.config/orca-ecosystem/chat-history.json`, mode `0600`) unifies messages across Desktop, Mobile, WhatsApp, Telegram, and Hermes `/review` & `learn`.
-  - Appends `delegation.ecosystemStatus`, `delegation.ecosystemControl`, `delegation.ecosystemAsk`, and `delegation.ecosystemLearn` at the end of `DELEGATION_METHODS` and `MOBILE_FORK_PAIRED_DESKTOP_METHODS`.
-  - **Desktop UI:** prominent top-left sidebar button `EcosystemSidebarEntry.tsx` (in `SidebarNav.tsx`) opening full-workspace `EcosystemWorkspacePage.tsx` (`EcosystemChatPane.tsx` + `EcosystemSetupAndHermesPane.tsx`, mounted in `AppWorkspaceShell.tsx`), plus right-sidebar `EcosystemHubPanel.tsx`.
-  - **Mobile UI (`dev.orca.app`):** `MobileForkEcosystemSection.tsx` + `MobileForkEcosystemSetupViews.tsx` + `MobileForkEcosystemHermesView.tsx` (`[Chat | Setup & Skills]` tabs with WhatsApp QR `<Image>`, Telegram Connected badge + BotFather setup, 6-digit pairing approvals, Skills Hub search/install, and opt-in Rikugan toggle) rendered at the top of `MobileHomeFeedTab.tsx`, `MobileHomeBotsTab.tsx`, and `MobileHomeAgentsTab.tsx`.
-  - **Upstream Auto-Updater Disabled (`FORK_UPDATES_DISABLED`):** Official upstream update checks/downloads/prompts are disabled in `src/main/updater/updater-service.ts` and `mobile/src/home/MobileHomeAppUpdateCard.tsx` since fork builds are managed directly from `T-Gojo/orca` across macOS, Windows, and Android.
+- **Preserved:** standalone `rikugan` MCP server registration (`fork/scripts/install-browser-use-mcp.mjs`, `fork/skills/rikugan/SKILL.md`), upstream's native Hermes/OpenClaw agent support, and the `FORK_UPDATES_DISABLED` guard in `src/main/updater/updater-service.ts` and `mobile/src/home/MobileHomeAppUpdateCard.tsx`.
+- **Local runtime cleanup:** macOS LaunchAgent `com.thunder.orca-ecosystem-bridge` was unloaded and archived under `~/.config/orca-ecosystem/archive/`; `orca-hermes` was removed from `fork/scripts/mcp-gateway.mjs`.
 
 ### 17. Sidebar grouped by machine
 
@@ -749,12 +731,12 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
   child per server shared by every client. It writes `~/.config/orca-mcp-gateway/service` once the service runs; the
   CLI installer switches configs only while that marker exists.
   - Mac: LaunchAgent `com.thunder.mcp-gateway` (`NODE_OPTIONS=--max-old-space-size=192`), log
-    `~/Library/Logs/mcp-gateway.log`. 19 servers (`context7`, `shadcn`, `a11y`, `kiln`, `mobilebuildmcp`, `onejourney`,
+    `~/Library/Logs/mcp-gateway.log`. 18 servers (`context7`, `shadcn`, `a11y`, `kiln`, `mobilebuildmcp`, `onejourney`,
     `open-pencil`, `flow-music`, `flow-direct`, `gflow-dusk`, `flowmusic-dusk`, `kaggle-blender`, `colab-gpu`,
-    `jobboardagent`, `linkedin-direct`, `naukri-direct`, `pc-agent`, `blender-mcp`, `orca-hermes`).
+    `jobboardagent`, `linkedin-direct`, `naukri-direct`, `pc-agent`, `blender-mcp`).
   - Windows PC: scheduled task `OrcaMcpGateway` (S4U, not elevated, no window, at logon, restarts on failure), log
-    `%USERPROFILE%\.config\orca-mcp-gateway\gateway.log`. 8+ servers (gflow, mac-agent, flow-music, flow-direct,
-    kaggle-blender, colab-gpu, blender-mcp, orca-hermes, plus any shared entries present on the PC).
+    `%USERPROFILE%\.config\orca-mcp-gateway\gateway.log`. 7+ servers (gflow, mac-agent, flow-music, flow-direct,
+    kaggle-blender, colab-gpu, blender-mcp, plus any shared entries present on the PC).
   - Per-session servers stay stdio: `background-computer-use`, `chrome-devtools`, `serena`, and lazy-wrapped `rea` &
     `threejs-devtools` (`orca-rust-engine mcp-lazy-stdio <key> 900 <cmd> <args...>` — answers `initialize` and
     `tools/list` from disk cache at ~5 MB RSS without spawning Node until `tools/call` arrives, and reaps after 15m idle).

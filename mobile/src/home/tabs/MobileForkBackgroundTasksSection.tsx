@@ -32,12 +32,14 @@ import {
 
 // Fork: orchestration background-task fleet card on Mobile Home Agents tab (FORK.md §15).
 
+type MobileBackgroundTasksSnapshot = Omit<BackgroundTasksSnapshot, 'shells'>
+
 type HostWorkerEntry = {
   hostId: string
   hostName: string
   client: RpcClient
   worker: BackgroundTaskWorkerRecord
-  snapshot: BackgroundTasksSnapshot
+  snapshot: MobileBackgroundTasksSnapshot
 }
 
 const POLL_INTERVAL_MS = 5_000
@@ -55,7 +57,7 @@ export function MobileForkBackgroundTasksSection(props: {
   const t = useMobileTranslation()
   const appActive = useAppActive()
   const pollingEnabled = (props.active ?? true) && appActive
-  const [byHost, setByHost] = useState<Record<string, BackgroundTasksSnapshot>>({})
+  const [byHost, setByHost] = useState<Record<string, MobileBackgroundTasksSnapshot>>({})
   const [stoppingIds, setStoppingIds] = useState<ReadonlySet<string>>(() => new Set())
   const stoppingRef = useRef<Set<string>>(new Set())
   const [stopError, setStopError] = useState<string | null>(null)
@@ -96,7 +98,7 @@ export function MobileForkBackgroundTasksSection(props: {
         if (cancelled) {
           return
         }
-        const next: Record<string, BackgroundTasksSnapshot> = {}
+        const next: Record<string, MobileBackgroundTasksSnapshot> = {}
         for (const result of results) {
           if (result.snapshot) {
             next[result.hostId] = result.snapshot

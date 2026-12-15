@@ -36,9 +36,8 @@ import { homeListStyles } from '../home-list-styles'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { AgentsDesktopFilter } from './MobileHomeAgentsDesktopFilter'
-// Fork: orchestration background-task fleet card with ETA & Stop + Unified Ecosystem card (FORK.md §15 & §16).
+// Fork: orchestration background-task fleet card with ETA & Stop (FORK.md §15).
 import { MobileForkBackgroundTasksSection } from './MobileForkBackgroundTasksSection'
-import { MobileForkEcosystemSection } from './MobileForkEcosystemSection'
 import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
 import { MobileHomeTabHeader, MobileHomeTabHeaderButton } from './MobileHomeTabHeader'
 
@@ -281,15 +280,7 @@ export function MobileHomeAgentsTab(props: {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
-        {/* Fork: Unified Ecosystem & Ask-Mac-Now + Background-task workers (FORK.md §15 & §16). */}
-        <MobileForkEcosystemSection
-          hosts={hosts}
-          hostFilter={hostFilter}
-          hostStates={data.hostStates}
-          allClients={data.allClients}
-          active={props.active}
-          first
-        />
+        {/* Fork: Background-task workers (FORK.md §15). */}
         <MobileForkBackgroundTasksSection
           hosts={hosts}
           hostFilter={hostFilter}
@@ -297,7 +288,7 @@ export function MobileHomeAgentsTab(props: {
           allClients={data.allClients}
           now={now}
           active={props.active}
-          first={false}
+          first
         />
         {body}
       </ScrollView>

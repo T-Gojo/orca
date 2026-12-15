@@ -52,8 +52,7 @@ const SHARED = [
   'linkedin-direct',
   'naukri-direct',
   'pc-agent',
-  'blender-mcp',
-  'orca-hermes'
+  'blender-mcp'
 ]
 // Reachable from the internet: none of their tools run code on the Mac/PC or change accounts.
 const PUBLIC = [
