@@ -13,18 +13,18 @@ fork change or upstream port.
 
 ## Workflow
 
-| Command                                 | What it does                                                                                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `config/scripts/fork.sh upstream-check` | Fetch `upstream` and list all commits since `fork/UPSTREAM_CUTOFF` for manual selective review/porting.                              |
-| `config/scripts/fork.sh build`          | Package `dist/mac-arm64/Orca.app` from the checkout, versioned `<next upstream patch>-custom.<date>.g<sha>`.                         |
-| `config/scripts/fork.sh install`        | Replace `/Applications/Orca.app` (quit Orca first), delete staging copy, refresh Dock, and run `skills`, `hooks`, and `mcp`.         |
-| `config/scripts/fork.sh skills`         | Install `fork/skills/*` (`agent-delegation`, `external-browser-mcp`) to all 6 CLI homes and ensure Vibe `skill_paths`.               |
-| `config/scripts/fork.sh hooks`          | Install `~/.orca/bin/orca-rust-engine` and `fork/hooks/orca-auto-delegation.sh` for Claude Code, Codex, and Kiro.                    |
-| `config/scripts/fork.sh mcp`            | Upgrade `browser-use[cli]` and configure `browser-use`, `background-computer-use`, `dusk`, and `rikugan` MCP across all 6 CLIs.      |
-| `config/scripts/fork.sh mobile-build`   | Run `expo prebuild` and Gradle `assembleRelease` (`arm64-v8a` by default; `ORCA_ANDROID_ARCHS=all` for all ABIs).                    |
-| `config/scripts/fork.sh mobile-install` | Install the built Android APK over wireless/USB ADB (`--serial <id>`, `--remove-old` to uninstall legacy `com.stably.orca.mobile`).  |
-| `config/scripts/fork.sh dev`            | Run `pnpm dev` side by side with the installed app.                                                                                  |
-| `config/scripts/fork.sh sync`           | Legacy full merge (`git merge upstream/main`); only use if explicitly choosing to re-sync full history instead of selective porting. |
+| Command                                 | What it does                                                                                                                                          |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config/scripts/fork.sh upstream-check` | Fetch `upstream` and list all commits since `fork/UPSTREAM_CUTOFF` for manual selective review/porting.                                               |
+| `config/scripts/fork.sh build`          | Package `dist/mac-arm64/Orca.app` from the checkout, versioned `<next upstream patch>-custom.<date>.g<sha>`.                                          |
+| `config/scripts/fork.sh install`        | Replace `/Applications/Orca.app` (quit Orca first), delete staging copy, refresh Dock, and run `skills`, `hooks`, and `mcp`.                          |
+| `config/scripts/fork.sh skills`         | Install `fork/skills/*` (`agent-delegation`, `external-browser-mcp`, `rikugan`, `session-peers`) to all 6 CLI homes and ensure Vibe `skill_paths`.    |
+| `config/scripts/fork.sh hooks`          | Install `~/.orca/bin/orca-rust-engine`, `orca-auto-delegation.sh` (Claude Code, Codex, Kiro, Vibe), and `orca-session-peers.sh` (Claude, Codex, Agy). |
+| `config/scripts/fork.sh mcp`            | Upgrade `browser-use[cli]` and configure `browser-use`, `background-computer-use`, `dusk`, and `rikugan` MCP across all 6 CLIs.                       |
+| `config/scripts/fork.sh mobile-build`   | Run `expo prebuild` and Gradle `assembleRelease` (`arm64-v8a` by default; `ORCA_ANDROID_ARCHS=all` for all ABIs).                                     |
+| `config/scripts/fork.sh mobile-install` | Install the built Android APK over wireless/USB ADB (`--serial <id>`, `--remove-old` to uninstall legacy `com.stably.orca.mobile`).                   |
+| `config/scripts/fork.sh dev`            | Run `pnpm dev` side by side with the installed app.                                                                                                   |
+| `config/scripts/fork.sh sync`           | Legacy full merge (`git merge upstream/main`); only use if explicitly choosing to re-sync full history instead of selective porting.                  |
 
 - Use Node 24: `export PATH=/opt/homebrew/opt/node@24/bin:$PATH` before `pnpm` or `git commit` (hooks fail on newer Node).
 - Run `pnpm check:changed --base=origin/main --maxWorkers=2 --timeout=120` (or `--base=$(cat fork/UPSTREAM_CUTOFF)` for full fork diff) before every push.
@@ -721,7 +721,7 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
 
 - **Why:** each agent session started its own copy of every stdio MCP server (≈25 processes, 0.8–1.5 GB per
   Claude Code session, plus 7 copies of `rea mcp` at ~235 MB each = 1.65 GB). Measured 2026-12-06/08 on the Mac:
-  19 shareable servers now run once inside the local gateway (`NODE_OPTIONS=--max-old-space-size=192`), `Claude.app`
+  18 shareable servers now run once inside the local gateway (`NODE_OPTIONS=--max-old-space-size=192`), `Claude.app`
   Desktop shares the same gateway, heavy per-session servers (`rea`, `threejs-devtools`) sleep at ~5 MB via Rust
   `orca-rust-engine mcp-lazy-stdio`, and stateless cloud MCPs (`context7`, `shadcn`, `onejourney`) also run 24/7 on
   Oracle Mumbai (`https://me-mcp.tp9.top`).
@@ -735,8 +735,8 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
     `open-pencil`, `flow-music`, `flow-direct`, `gflow-dusk`, `flowmusic-dusk`, `kaggle-blender`, `colab-gpu`,
     `jobboardagent`, `linkedin-direct`, `naukri-direct`, `pc-agent`, `blender-mcp`).
   - Windows PC: scheduled task `OrcaMcpGateway` (S4U, not elevated, no window, at logon, restarts on failure), log
-    `%USERPROFILE%\.config\orca-mcp-gateway\gateway.log`. 7+ servers (gflow, mac-agent, flow-music, flow-direct,
-    kaggle-blender, colab-gpu, blender-mcp, plus any shared entries present on the PC).
+    `%USERPROFILE%\.config\orca-mcp-gateway\gateway.log`. 9 servers (`gflow`, `mac-agent`, `a11y`, `kiln`, `flow-music`,
+    `flow-direct`, `kaggle-blender`, `colab-gpu`, `blender-mcp`, plus any shared entries present on the PC).
   - Per-session servers stay stdio: `background-computer-use`, `chrome-devtools`, `serena`, and lazy-wrapped `rea` &
     `threejs-devtools` (`orca-rust-engine mcp-lazy-stdio <key> 900 <cmd> <args...>` — answers `initialize` and
     `tools/list` from disk cache at ~5 MB RSS without spawning Node until `tools/call` arrives, and reaps after 15m idle).
@@ -932,7 +932,6 @@ persistent cache and lifecycle fixes:
     `submodule-paths.ts` (60 s `.gitmodules` `ENOENT` cache), `submodule-restore-recurse.ts`, `branch-diff.ts` +
     `commit-diff.ts` + `git-read-cache-invalidation.ts`, `filesystem-watcher-ignore.ts` (`target` and `.venv` in top-8
     FSEvents kernel exclusions), `workspace-space-repo-scan.ts`, `darwin-process-footprint.ts`,
-    `AppWorkspaceShell.tsx` (lazy-mounts `EcosystemWorkspacePage` only when opened),
     `agent-hibernation-coordinator.ts` (skips 60 s PTY sweeps when hibernation is off),
     `terminal-webgl-hidden-retention.ts` (`6 → 2` hidden WebGL contexts), `parcel-watcher-child-launch.ts`
     (`--max-semi-space-size=4`), `session-scanner-service-client-state.ts` (`10 m → 2 m` AI Vault idle timeout),
@@ -943,7 +942,7 @@ persistent cache and lifecycle fixes:
     `local-workspace-platform-port-scanner.ts` (`partitionListenersNeedingMetadata` on Windows `netstat`),
     `filesystem-watcher-wsl.ts` (frame-equality fast skip), `wsl-git-read-environment.ts` +
     `wsl-command-resolution.ts` (forwards `XDG_CONFIG_HOME` / `LD_LIBRARY_PATH` instead of degrading to login shells).
-  - Mobile (`mobile/src/`): `MobileForkBackgroundTasksSection.tsx` and `MobileForkEcosystemSection.tsx` (gated on
+  - Mobile (`mobile/src/`): `MobileForkBackgroundTasksSection.tsx` (gated on
     active tab + `homeFocused` + foreground `useAppActive()`), `mounted-terminal-lru.ts` (`3 → 2`),
     `bridge-terminal-output-backlog.ts` (`32 MiB → 8 MiB`), `mobile-native-chat-stream-frame.ts`
     (`boundNativeChatWindow` on `snapshot`/`replacement`), `mobile-worker-auto-close.ts` (`useNow(1_000, ticking)`),
@@ -959,9 +958,8 @@ The complete previous layout is preserved at `archive/unified-studio-2026-12-13`
 The implementation notes below describe the parked layout; some code remains for shared chat features.
 
 Makes Orca's primary desktop window a calm, conversation-first 3-column Antigravity-style Studio UI powered by all 44
-official CLIs under the hood, while detaching non-IDE operational surfaces (Project Boards/Tasks, OpenClaw & Hermes
-Unified Ecosystem, Bots & Rooms, AI Vault, Disk Space, Mobile Pairing) onto a separate connected application route and
-standalone Electron window (`Orca Companion`):
+official CLIs under the hood, while detaching non-IDE operational surfaces (Project Boards/Tasks, Bots & Rooms, AI Vault,
+Disk Space, Mobile Pairing) onto a separate connected application route and standalone Electron window (`Orca Companion`):
 
 - **Fork files:**
   - `src/renderer/src/assets/studio-shell.css`: semantic light/dark Studio tokens (`--studio-canvas`,
@@ -1075,7 +1073,7 @@ standalone Electron window (`Orca Companion`):
     `src/main/ipc/companion-hub/companion-hub-ipc.ts`, `src/preload/api/window-ui/companion-hub-bridge.ts`,
     `src/renderer/src/components/companion-hub/CompanionHubShell.tsx`,
     `src/renderer/src/app-shell/StudioOrCompanionShellGate.tsx`: detached `Orca Companion` route
-    (`?app=companion&section=boards|ecosystem|bots|vault|space|mobile`) and standalone `BrowserWindow` sharing live IPC
+    (`?app=companion&section=boards|bots|vault|space|mobile`) and standalone `BrowserWindow` sharing live IPC
     and runtime state with Studio.
 - **Hooks in upstream files:**
   - `src/renderer/src/assets/main.css`, `src/renderer/src/app-shell/AppWorkspaceShell.tsx`,
@@ -1140,6 +1138,9 @@ Instead, every 2–3 days (manually triggered):
     - `0edff701948`: strip full `ESCAPE_SEQUENCE_PATTERN` so `tput sgr0` doesn't corrupt dev-server URL detection (`advertised-url-parsing.ts`).
     - `e4a8de52646`: treat only `git show-ref` exit 1 as missing branch (`worktree-removal.ts`).
     - `be51f0bcc58`: strip `.git` before trailing backslashes on Windows clone paths (`repo-clone-path.ts`).
+  - Build budget: bumped `MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES` by +16 KiB (`2315e9dd060`) after `#68983` crossed the 11 MiB fence by 595 bytes.
+  - Also in this release (`6a3f35ab22`): removed custom §16 Hermes/OpenClaw ecosystem integration (archived on `archive/hermes-openclaw-2026-12-16`).
+  - Deployed & verified: macOS `/Applications/Orca.app` (`1.4.315-custom.202612160226.g2315e9dd060a`), Windows `DESKTOP-26MMIGB` (`2315e9dd060`), and Android `dev.orca.app` (`0.0.71`, rebuilt 2026-12-16).
   - Skipped: telemetry additions, Bun AOT/Rust daemon rewrites, Feishu/Lark connectors, upstream Hermes/OpenClaw/browser-cookie suites, and large refactor chains with high drift against the fork.
 - **2026-12-05** (`82e701285e37..1878b6fa63d`, 1,362 commits, no full merge). Headless orchestration for Antigravity was
   already shipped as §17 (verified: installed build `2fc7c547bb1`, live setting `headless`, `agy -p` run OK). Upstream

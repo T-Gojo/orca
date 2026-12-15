@@ -1,15 +1,15 @@
 # Shared MCP Gateway Reference (Oracle Mumbai, Mac & Windows PC)
 
-Last updated: 2026-12-08 · Canonical cross-repo runbook: `rapidOrangeCom/tp9/MCP-GATEWAY.md` · Fork summary: [FORK.md](../FORK.md) §20 & §21
+Last updated: 2026-12-16 · Canonical cross-repo runbook: `rapidOrangeCom/tp9/MCP-GATEWAY.md` · Fork summary: [FORK.md](../FORK.md) §20 & §21
 
 ## Live Endpoints
 
-| Tier                         | URL                                             | Auth                                                             | Servers                                                                                                                 | Availability                        |
-| ---------------------------- | ----------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| **24/7 Oracle Mumbai Hub**   | `https://me-mcp.tp9.top/servers/<name>/mcp`     | Cloudflare Access OAuth (`MCP gateway (Oracle)`, owner-only DCR) | `context7` (2 tools), `shadcn` (7 tools), `onejourney` (17 tools)                                                       | **24/7** (even when MacBook sleeps) |
-| **Mac Public Subset**        | `https://me-mcp-mac.tp9.top/servers/<name>/mcp` | Cloudflare Access OAuth (`MCP gateway (Mac)`, owner-only DCR)    | `context7`, `kaggle-blender`, `colab-gpu`, `flow-music`, `flow-direct`, `gflow-dusk`, `flowmusic-dusk`, `jobboardagent` | While MacBook is awake              |
-| **Mac Local Shared Gateway** | `http://127.0.0.1:5697/servers/<name>/mcp`      | Loopback only (`127.0.0.1`)                                      | 19 shared servers (see table below)                                                                                     | Local Mac CLIs & `Claude.app`       |
-| **Windows PC Local Gateway** | `http://127.0.0.1:5697/servers/<name>/mcp`      | Loopback only (`127.0.0.1`)                                      | 7+ shared servers (`gflow`, `mac-agent`, `flow-music`, `flow-direct`, `kaggle-blender`, `colab-gpu`, `blender-mcp`)     | Local `DESKTOP-26MMIGB` CLIs        |
+| Tier                         | URL                                             | Auth                                                             | Servers                                                                                                                            | Availability                        |
+| ---------------------------- | ----------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| **24/7 Oracle Mumbai Hub**   | `https://me-mcp.tp9.top/servers/<name>/mcp`     | Cloudflare Access OAuth (`MCP gateway (Oracle)`, owner-only DCR) | `context7` (2 tools), `shadcn` (7 tools), `onejourney` (17 tools)                                                                  | **24/7** (even when MacBook sleeps) |
+| **Mac Public Subset**        | `https://me-mcp-mac.tp9.top/servers/<name>/mcp` | Cloudflare Access OAuth (`MCP gateway (Mac)`, owner-only DCR)    | `context7`, `kaggle-blender`, `colab-gpu`, `flow-music`, `flow-direct`, `gflow-dusk`, `flowmusic-dusk`, `jobboardagent`            | While MacBook is awake              |
+| **Mac Local Shared Gateway** | `http://127.0.0.1:5697/servers/<name>/mcp`      | Loopback only (`127.0.0.1`)                                      | 18 shared servers (see table below)                                                                                                | Local Mac CLIs & `Claude.app`       |
+| **Windows PC Local Gateway** | `http://127.0.0.1:5697/servers/<name>/mcp`      | Loopback only (`127.0.0.1`)                                      | 9 shared servers (`gflow`, `mac-agent`, `a11y`, `kiln`, `flow-music`, `flow-direct`, `kaggle-blender`, `colab-gpu`, `blender-mcp`) | Local `DESKTOP-26MMIGB` CLIs        |
 
 ## Oracle Mumbai Deployment (`https://me-mcp.tp9.top`)
 
