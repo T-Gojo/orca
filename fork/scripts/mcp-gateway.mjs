@@ -52,7 +52,11 @@ const SHARED = [
   'linkedin-direct',
   'naukri-direct',
   'pc-agent',
-  'blender-mcp'
+  'blender-mcp',
+  'effectcraft',
+  'ffmpeg-mcp',
+  'cozyclay',
+  'explainer-video'
 ]
 // Reachable from the internet: none of their tools run code on the Mac/PC or change accounts.
 const PUBLIC = [

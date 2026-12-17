@@ -721,7 +721,7 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
 
 - **Why:** each agent session started its own copy of every stdio MCP server (≈25 processes, 0.8–1.5 GB per
   Claude Code session, plus 7 copies of `rea mcp` at ~235 MB each = 1.65 GB). Measured 2026-12-06/08 on the Mac:
-  18 shareable servers now run once inside the local gateway (`NODE_OPTIONS=--max-old-space-size=192`), `Claude.app`
+  22 shareable servers now run once inside the local gateway (`NODE_OPTIONS=--max-old-space-size=192`), `Claude.app`
   Desktop shares the same gateway, heavy per-session servers (`rea`, `threejs-devtools`) sleep at ~5 MB via Rust
   `orca-rust-engine mcp-lazy-stdio`, and stateless cloud MCPs (`context7`, `shadcn`, `onejourney`) also run 24/7 on
   Oracle Mumbai (`https://me-mcp.tp9.top`).
@@ -731,9 +731,10 @@ code remain intact; switching back to `"orca"` restores multi-account behavior i
   child per server shared by every client. It writes `~/.config/orca-mcp-gateway/service` once the service runs; the
   CLI installer switches configs only while that marker exists.
   - Mac: LaunchAgent `com.thunder.mcp-gateway` (`NODE_OPTIONS=--max-old-space-size=192`), log
-    `~/Library/Logs/mcp-gateway.log`. 18 servers (`context7`, `shadcn`, `a11y`, `kiln`, `mobilebuildmcp`, `onejourney`,
+    `~/Library/Logs/mcp-gateway.log`. 22 servers (`context7`, `shadcn`, `a11y`, `kiln`, `mobilebuildmcp`, `onejourney`,
     `open-pencil`, `flow-music`, `flow-direct`, `gflow-dusk`, `flowmusic-dusk`, `kaggle-blender`, `colab-gpu`,
-    `jobboardagent`, `linkedin-direct`, `naukri-direct`, `pc-agent`, `blender-mcp`).
+    `jobboardagent`, `linkedin-direct`, `naukri-direct`, `pc-agent`, `blender-mcp` [upgraded 2026-12-18 to
+    `rust-blender-mcp` v0.5.7], `effectcraft` [v0.26.0], `ffmpeg-mcp` [v4.7.1], `cozyclay`, `explainer-video`).
   - Windows PC: scheduled task `OrcaMcpGateway` (S4U, not elevated, no window, at logon, restarts on failure), log
     `%USERPROFILE%\.config\orca-mcp-gateway\gateway.log`. 9 servers (`gflow`, `mac-agent`, `a11y`, `kiln`, `flow-music`,
     `flow-direct`, `kaggle-blender`, `colab-gpu`, `blender-mcp`, plus any shared entries present on the PC).

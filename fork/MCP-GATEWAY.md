@@ -1,6 +1,6 @@
 # Shared MCP Gateway Reference (Oracle Mumbai, Mac & Windows PC)
 
-Last updated: 2026-12-16 · Canonical cross-repo runbook: `rapidOrangeCom/tp9/MCP-GATEWAY.md` · Fork summary: [FORK.md](../FORK.md) §20 & §21
+Last updated: 2026-12-18 · Canonical cross-repo runbook: `rapidOrangeCom/tp9/MCP-GATEWAY.md` · Fork summary: [FORK.md](../FORK.md) §20 & §21
 
 ## Live Endpoints
 
@@ -8,7 +8,7 @@ Last updated: 2026-12-16 · Canonical cross-repo runbook: `rapidOrangeCom/tp9/MC
 | ---------------------------- | ----------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | **24/7 Oracle Mumbai Hub**   | `https://me-mcp.tp9.top/servers/<name>/mcp`     | Cloudflare Access OAuth (`MCP gateway (Oracle)`, owner-only DCR) | `context7` (2 tools), `shadcn` (7 tools), `onejourney` (17 tools)                                                                  | **24/7** (even when MacBook sleeps) |
 | **Mac Public Subset**        | `https://me-mcp-mac.tp9.top/servers/<name>/mcp` | Cloudflare Access OAuth (`MCP gateway (Mac)`, owner-only DCR)    | `context7`, `kaggle-blender`, `colab-gpu`, `flow-music`, `flow-direct`, `gflow-dusk`, `flowmusic-dusk`, `jobboardagent`            | While MacBook is awake              |
-| **Mac Local Shared Gateway** | `http://127.0.0.1:5697/servers/<name>/mcp`      | Loopback only (`127.0.0.1`)                                      | 18 shared servers (see table below)                                                                                                | Local Mac CLIs & `Claude.app`       |
+| **Mac Local Shared Gateway** | `http://127.0.0.1:5697/servers/<name>/mcp`      | Loopback only (`127.0.0.1`)                                      | 22 shared servers (see table below)                                                                                                | Local Mac CLIs & `Claude.app`       |
 | **Windows PC Local Gateway** | `http://127.0.0.1:5697/servers/<name>/mcp`      | Loopback only (`127.0.0.1`)                                      | 9 shared servers (`gflow`, `mac-agent`, `a11y`, `kiln`, `flow-music`, `flow-direct`, `kaggle-blender`, `colab-gpu`, `blender-mcp`) | Local `DESKTOP-26MMIGB` CLIs        |
 
 ## Oracle Mumbai Deployment (`https://me-mcp.tp9.top`)
@@ -32,19 +32,20 @@ Last updated: 2026-12-16 · Canonical cross-repo runbook: `rapidOrangeCom/tp9/MC
 
 ## Server Placement Matrix
 
-| Server                                                        | Oracle (`me-mcp.tp9.top`) | Mac Local (`:5697`)             | Mac Public (`me-mcp-mac.tp9.top`) | Notes                                                                        |
-| ------------------------------------------------------------- | ------------------------- | ------------------------------- | --------------------------------- | ---------------------------------------------------------------------------- |
-| `context7`                                                    | yes                       | yes                             | yes                               | Stateless read-only library docs                                             |
-| `shadcn`                                                      | yes                       | yes                             | no                                | Stateless shadcn/ui component registry                                       |
-| `onejourney`                                                  | yes                       | yes                             | no                                | Stateless travel/flights/trains/hotels search                                |
-| `kaggle-blender`, `colab-gpu`                                 | no                        | yes                             | yes                               | Cloud GPU jobs; upload/download tools read/write local Mac files             |
-| `flow-music`, `flow-direct`, `gflow-dusk`, `flowmusic-dusk`   | no                        | yes                             | yes                               | Google Flow media generation (local Dusk/Flow auth & SSD outputs)            |
-| `jobboardagent`                                               | no                        | yes                             | yes                               | Career brain backed by local Mac files                                       |
-| `a11y`, `kiln`, `mobilebuildmcp`, `open-pencil`               | no                        | yes                             | no                                | Local Mac dev/UI/iOS simulator/design tools                                  |
-| `linkedin-direct`, `naukri-direct`, `pc-agent`, `blender-mcp` | no                        | yes                             | no                                | Private local auth, remote execution, or live desktop control                |
-| `rea`, `threejs-devtools`                                     | no                        | lazy stdio                      | no                                | Wrapped via `orca-rust-engine mcp-lazy-stdio` (~5 MB dormant, 15m idle reap) |
-| `background-computer-use`, `chrome-devtools`, `serena`        | no                        | per-session stdio               | no                                | Per-session GUI / browser / workspace state                                  |
-| `dusk`, `rikugan`                                             | no                        | already HTTP (`:8797`, `:5680`) | no                                | Persistent local HTTP servers; stay private                                  |
+| Server                                                        | Oracle (`me-mcp.tp9.top`) | Mac Local (`:5697`)             | Mac Public (`me-mcp-mac.tp9.top`) | Notes                                                                             |
+| ------------------------------------------------------------- | ------------------------- | ------------------------------- | --------------------------------- | --------------------------------------------------------------------------------- |
+| `context7`                                                    | yes                       | yes                             | yes                               | Stateless read-only library docs                                                  |
+| `shadcn`                                                      | yes                       | yes                             | no                                | Stateless shadcn/ui component registry                                            |
+| `onejourney`                                                  | yes                       | yes                             | no                                | Stateless travel/flights/trains/hotels search                                     |
+| `kaggle-blender`, `colab-gpu`                                 | no                        | yes                             | yes                               | Cloud GPU jobs; upload/download tools read/write local Mac files                  |
+| `flow-music`, `flow-direct`, `gflow-dusk`, `flowmusic-dusk`   | no                        | yes                             | yes                               | Google Flow media generation (local Dusk/Flow auth & SSD outputs)                 |
+| `jobboardagent`                                               | no                        | yes                             | yes                               | Career brain backed by local Mac files                                            |
+| `a11y`, `kiln`, `mobilebuildmcp`, `open-pencil`               | no                        | yes                             | no                                | Local Mac dev/UI/iOS simulator/design tools                                       |
+| `linkedin-direct`, `naukri-direct`, `pc-agent`, `blender-mcp` | no                        | yes                             | no                                | Private local auth, remote execution, or live Blender (`rust-blender-mcp` v0.5.7) |
+| `effectcraft`, `ffmpeg-mcp`, `cozyclay`, `explainer-video`    | no                        | yes                             | no                                | Local SSD video/3D/motion MCPs (added 2026-12-18; Mac Local only)                 |
+| `rea`, `threejs-devtools`                                     | no                        | lazy stdio                      | no                                | Wrapped via `orca-rust-engine mcp-lazy-stdio` (~5 MB dormant, 15m idle reap)      |
+| `background-computer-use`, `chrome-devtools`, `serena`        | no                        | per-session stdio               | no                                | Per-session GUI / browser / workspace state                                       |
+| `dusk`, `rikugan`                                             | no                        | already HTTP (`:8797`, `:5680`) | no                                | Persistent local HTTP servers; stay private                                       |
 
 ## Scripts & Operations
 
