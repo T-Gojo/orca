@@ -56,8 +56,15 @@ const SHARED = [
   'effectcraft',
   'ffmpeg-mcp',
   'cozyclay',
-  'explainer-video'
+  'explainer-video',
+  // Windows PC control from the Mac (2026-12-19): MacWinShare Fleet shell/files/GPU, Orca computer-use on the
+  // PC's desktop, and the PC's Dusk browser through the com.thunder.pc-dusk-tunnel LaunchAgent.
+  'mws-fleet',
+  'pc-computer-use',
+  'dusk-pc'
 ]
+// Written into every agent CLI's config even where the CLI did not list them before.
+const SYNC_TO_ALL = ['mws-fleet', 'pc-computer-use', 'dusk-pc']
 // Reachable from the internet: none of their tools run code on the Mac/PC or change accounts.
 const PUBLIC = [
   'context7',
@@ -94,8 +101,14 @@ export function applyGatewayServers(servers, homeDir = HOME) {
     }
     servers.push(
       on
-        ? { kind: 'http', name, url: gatewayUrl(name), force: true, onlyIfPresent: own === -1 }
-        : { kind: 'stdio', name, ...def, onlyIfPresent: own === -1 }
+        ? {
+            kind: 'http',
+            name,
+            url: gatewayUrl(name),
+            force: true,
+            onlyIfPresent: own === -1 && !SYNC_TO_ALL.includes(name)
+          }
+        : { kind: 'stdio', name, ...def, onlyIfPresent: own === -1 && !SYNC_TO_ALL.includes(name) }
     )
   }
 }
